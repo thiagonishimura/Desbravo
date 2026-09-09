@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../models/friend_model.dart';
+import '../../services/friends_service.dart';
+import '../screens/chat_screen.dart';
 
 class FriendInfoDialog extends StatelessWidget {
   final FriendModel friend;
@@ -278,46 +281,63 @@ class FriendInfoDialog extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final friendsService =
+                            Provider.of<FriendsService>(context, listen: false);
+                        final success =
+                            await friendsService.sendWave(friend);
+                        if (context.mounted && success) {
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: AppColors.surfaceCard,
+                              content: Row(
+                                children: [
+                                  const Text('👋', style: TextStyle(fontSize: 18)),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Você acenou para ${friend.name}!',
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.waving_hand_rounded,
+                          size: 16, color: AppColors.secondary),
+                      label: const Text(
+                        'Acenar 👋',
+                        style: TextStyle(
+                            color: AppColors.secondary,
+                            fontWeight: FontWeight.bold),
+                      ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.surfaceCardLight),
+                        side: const BorderSide(color: AppColors.secondary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: const Text(
-                        'Fechar',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
                         Navigator.of(context).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: AppColors.surfaceCard,
-                            content: Row(
-                              children: [
-                                const Text('👋', style: TextStyle(fontSize: 18)),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'Você acenou para ${friend.name}!',
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                            duration: const Duration(seconds: 2),
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ChatScreen(friend: friend),
                           ),
                         );
                       },
-                      icon: const Icon(Icons.waving_hand_rounded, size: 16),
+                      icon: const Icon(Icons.chat_rounded, size: 16),
                       label: const Text(
-                        'Acenar 👋',
+                        'Conversar 💬',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -331,6 +351,15 @@ class FriendInfoDialog extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Fechar',
+                      style: TextStyle(color: AppColors.textMuted)),
+                ),
               ),
             ],
           ),

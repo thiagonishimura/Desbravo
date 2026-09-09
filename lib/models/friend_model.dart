@@ -10,6 +10,7 @@ class FriendModel {
   final String rankTitle;
   final DateTime lastSeen;
   final int avatarColorIndex; // 0: Azul, 1: Esmeralda, 2: Roxo, 3: Laranja
+  final bool isGhostMode;
 
   FriendModel({
     required this.id,
@@ -23,6 +24,7 @@ class FriendModel {
     this.rankTitle = 'Pioneiro de Quintal',
     DateTime? lastSeen,
     this.avatarColorIndex = 1,
+    this.isGhostMode = false,
   }) : lastSeen = lastSeen ?? DateTime.now();
 
   bool get isOnline {
@@ -42,6 +44,7 @@ class FriendModel {
     String? rankTitle,
     DateTime? lastSeen,
     int? avatarColorIndex,
+    bool? isGhostMode,
   }) {
     return FriendModel(
       id: id ?? this.id,
@@ -55,6 +58,7 @@ class FriendModel {
       rankTitle: rankTitle ?? this.rankTitle,
       lastSeen: lastSeen ?? this.lastSeen,
       avatarColorIndex: avatarColorIndex ?? this.avatarColorIndex,
+      isGhostMode: isGhostMode ?? this.isGhostMode,
     );
   }
 
@@ -71,6 +75,7 @@ class FriendModel {
       'rankTitle': rankTitle,
       'lastSeen': lastSeen.millisecondsSinceEpoch,
       'avatarColorIndex': avatarColorIndex,
+      'isGhostMode': isGhostMode ? 1 : 0,
     };
   }
 
@@ -89,6 +94,7 @@ class FriendModel {
           ? DateTime.fromMillisecondsSinceEpoch(map['lastSeen'] as int)
           : DateTime.now(),
       avatarColorIndex: map['avatarColorIndex'] as int? ?? 1,
+      isGhostMode: map['isGhostMode'] == 1 || map['isGhostMode'] == true,
     );
   }
 }

@@ -231,7 +231,7 @@ class AuthService extends ChangeNotifier {
       await FirebaseFirestore.instance
           .collection('users')
           .doc(updated.id)
-          .update({'statusMessage': cleanMessage});
+          .set({'statusMessage': cleanMessage}, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Erro ao atualizar status no Firestore: $e');
     }
@@ -254,7 +254,7 @@ class AuthService extends ChangeNotifier {
       await FirebaseFirestore.instance
           .collection('users')
           .doc(updated.id)
-          .update({'isGhostMode': updated.isGhostMode});
+          .set({'isGhostMode': updated.isGhostMode}, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Erro ao atualizar modo fantasma no Firestore: $e');
     }
@@ -272,20 +272,24 @@ class AuthService extends ChangeNotifier {
       lastSeen: DateTime.now(),
     );
 
-    // Se não estiver em modo fantasma, sincroniza no Firestore
-    if (!_currentUser!.isGhostMode) {
-      try {
-        FirebaseFirestore.instance
-            .collection('users')
-            .doc(_currentUser!.id)
-            .update({
-          'latitude': lat,
-          'longitude': lng,
-          'heading': heading,
-          'lastSeen': DateTime.now().millisecondsSinceEpoch,
-        });
-      } catch (_) {}
-    }
+    // Sincroniza no Firestore com merge seguro
+    try {
+      final Map<String, dynamic> data = {
+        'lastSeen': DateTime.now().millisecondsSinceEpoch,
+        'isGhostMode': _currentUser!.isGhostMode,
+      };
+
+      if (!_currentUser!.isGhostMode) {
+        data['latitude'] = lat;
+        data['longitude'] = lng;
+        data['heading'] = heading;
+      }
+
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(_currentUser!.id)
+          .set(data, SetOptions(merge: true));
+    } catch (_) {}
   }
 
   Future<void> logout() async {

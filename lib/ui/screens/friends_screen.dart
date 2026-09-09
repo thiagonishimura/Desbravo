@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../services/friends_service.dart';
 import '../../services/location_service.dart';
 import '../widgets/friend_info_dialog.dart';
+import 'chat_screen.dart';
 
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
@@ -646,10 +647,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
               ),
             ),
 
-            // Ações: Ver Diálogo de Mensagem / Remover
+            // Ações: Chat 1x1 / Ver Detalhes / Remover
             IconButton(
-              icon: const Icon(Icons.chat_bubble_rounded, color: AppColors.secondary, size: 20),
-              tooltip: 'Ver Mensagem',
+              icon: const Icon(Icons.chat_rounded, color: AppColors.primary, size: 20),
+              tooltip: 'Conversar',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => ChatScreen(friend: friend)),
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.info_outline_rounded, color: AppColors.secondary, size: 20),
+              tooltip: 'Ver Detalhes',
               onPressed: () {
                 FriendInfoDialog.show(context, friend, distanceMeters);
               },

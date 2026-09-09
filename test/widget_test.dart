@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mapa_descoberta/core/utils/geo_utils.dart';
+import 'package:mapa_descoberta/models/chat_message.dart';
 import 'package:mapa_descoberta/models/friend_model.dart';
 import 'package:mapa_descoberta/models/tourist_spot.dart';
 import 'package:mapa_descoberta/models/tracked_point.dart';
@@ -181,8 +182,30 @@ void main() {
 
       final offlineFriend = onlineFriend.copyWith(
         lastSeen: DateTime.now().subtract(const Duration(minutes: 15)),
+        isGhostMode: true,
       );
       expect(offlineFriend.isOnline, false);
+      expect(offlineFriend.isGhostMode, true);
+    });
+
+    test('ChatMessage serializes and handles wave type correctly', () {
+      final msg = ChatMessage(
+        id: 'msg_1',
+        senderId: 'user_a',
+        senderName: 'Arthur',
+        receiverId: 'user_b',
+        text: 'Acenou para você! 👋',
+        type: 'wave',
+      );
+
+      expect(msg.isWave, true);
+      final map = msg.toMap();
+      expect(map['type'], 'wave');
+      expect(map['senderName'], 'Arthur');
+
+      final restored = ChatMessage.fromMap(map, id: 'msg_1');
+      expect(restored.text, 'Acenou para você! 👋');
+      expect(restored.isWave, true);
     });
   });
 }

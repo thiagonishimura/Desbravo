@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -20,6 +21,7 @@ import '../widgets/friend_marker.dart';
 import '../widgets/heatmap_painter.dart';
 import '../widgets/hud_overlay.dart';
 import '../widgets/poi_unlock_dialog.dart';
+import 'chat_screen.dart';
 import 'friends_screen.dart';
 import 'stats_screen.dart';
 import 'tourist_spots_screen.dart';
@@ -35,6 +37,13 @@ class _MapScreenState extends State<MapScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final MapController _mapController = MapController();
   bool _isMapReady = false;
+  StreamSubscription<Map<String, dynamic>>? _incomingEventsSub;
+
+  @override
+  void dispose() {
+    _incomingEventsSub?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -62,8 +71,77 @@ class _MapScreenState extends State<MapScreen> {
     // Inicializa a camada de exploração
     await explorationService.init(locationService.currentLocation);
 
-    // Alinha amigos ao redor da posição inicial do usuário para visualização interativa
-    friendsService.alignFriendsAroundUser(locationService.currentLocation);
+    // Ouve eventos em tempo real (acenos, mensagens de amigos)
+    _incomingEventsSub?.cancel();
+    _incomingEventsSub = friendsService.incomingEvents.listen((event) {
+      if (!mounted) return;
+      final type = event['type'] as String? ?? '';
+      final senderName = event['senderName'] as String? ?? 'Amigo Explorador';
+      final text = event['text'] as String? ?? '';
+      final senderId = event['senderId'] as String? ?? '';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.surfaceCard,
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          content: Row(
+            children: [
+              Text(type == 'wave' ? '👋' : '💬',
+                  style: const TextStyle(fontSize: 22)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      type == 'wave'
+                          ? '$senderName acenou para você!'
+                          : 'Mensagem de $senderName',
+                      style: const TextStyle(
+                        color: AppColors.secondary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Text(
+                      text,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'Ver',
+            textColor: AppColors.primary,
+            onPressed: () {
+              final friend = friendsService.friends.firstWhere(
+                (f) => f.id == senderId,
+                orElse: () => FriendModel(
+                  id: senderId,
+                  friendCode: '',
+                  name: senderName,
+                  latitude: 0,
+                  longitude: 0,
+                ),
+              );
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ChatScreen(friend: friend),
+                ),
+              );
+            },
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    });
 
     // Conecta as atualizações de posição do GPS ao serviço de exploração e autenticação
     locationService.onLocationUpdate = (pos, heading, speed, accuracy) {
@@ -297,7 +375,9 @@ class _MapScreenState extends State<MapScreen> {
     List<FriendModel> friends,
     LatLng userPos,
   ) {
-    return friends.map((friend) {
+    return friends
+        .where((f) => !f.isGhostMode && (f.latitude != 0.0 || f.longitude != 0.0))
+        .map((friend) {
       return Marker(
         point: LatLng(friend.latitude, friend.longitude),
         width: 140,
