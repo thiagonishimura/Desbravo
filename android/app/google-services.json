@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "604609151843",
+    "project_id": "desbravo-3dc68",
+    "storage_bucket": "desbravo-3dc68.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:604609151843:android:199f6dc08983bf544bc956",
+        "android_client_info": {
+          "package_name": "com.mapadescoberta.mapa_descoberta"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "604609151843-3r6mgrqqvfb6k8q260jgatlc8gqpl7pv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVd2ETpkcer1_SSgs58gcngrdE9lCl-CU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "604609151843-3r6mgrqqvfb6k8q260jgatlc8gqpl7pv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
