@@ -13,12 +13,16 @@ import 'services/location_service.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/map_screen.dart';
 
+import 'firebase_options.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inicialização oficial do Firebase
+  // Inicialização oficial do Firebase para Web e Mobile
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
   } catch (e) {
     debugPrint('Firebase initialization: $e');
   }
