@@ -10,6 +10,7 @@ import 'services/exploration_service.dart';
 import 'services/friends_service.dart';
 import 'services/gamification_service.dart';
 import 'services/location_service.dart';
+import 'services/theme_service.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/map_screen.dart';
 
@@ -46,6 +47,7 @@ class MapaDescobertaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => ThemeService()..init()),
         ChangeNotifierProvider(create: (_) => AuthService()..init()),
         ChangeNotifierProvider(create: (_) => LocationService()),
         ChangeNotifierProvider(create: (_) => GamificationService()),
@@ -64,23 +66,42 @@ class MapaDescobertaApp extends StatelessWidget {
               previous ?? (FriendsService(auth)..init()),
         ),
       ],
-      child: MaterialApp(
-        title: AppConstants.appName,
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: AppColors.darkBackground,
-          primaryColor: AppColors.primary,
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.primary,
-            secondary: AppColors.secondary,
-            surface: AppColors.surfaceCard,
-            background: AppColors.darkBackground,
-          ),
-          fontFamily: 'Roboto',
-        ),
-        home: const AuthGate(),
+      child: Consumer<ThemeService>(
+        builder: (context, themeService, _) {
+          return MaterialApp(
+            title: AppConstants.appName,
+            debugShowCheckedModeBanner: false,
+            themeMode:
+                themeService.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+            theme: ThemeData(
+              useMaterial3: true,
+              brightness: Brightness.light,
+              scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+              primaryColor: AppColors.primary,
+              colorScheme: const ColorScheme.light(
+                primary: AppColors.primary,
+                secondary: AppColors.secondary,
+                surface: Colors.white,
+                background: Color(0xFFF1F5F9),
+              ),
+              fontFamily: 'Roboto',
+            ),
+            darkTheme: ThemeData(
+              useMaterial3: true,
+              brightness: Brightness.dark,
+              scaffoldBackgroundColor: AppColors.darkBackground,
+              primaryColor: AppColors.primary,
+              colorScheme: const ColorScheme.dark(
+                primary: AppColors.primary,
+                secondary: AppColors.secondary,
+                surface: AppColors.surfaceCard,
+                background: AppColors.darkBackground,
+              ),
+              fontFamily: 'Roboto',
+            ),
+            home: const AuthGate(),
+          );
+        },
       ),
     );
   }

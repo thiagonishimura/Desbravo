@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../models/user_stats.dart';
 import '../../services/auth_service.dart';
 import '../../services/friends_service.dart';
+import '../../services/theme_service.dart';
 import '../screens/friends_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/stats_screen.dart';
@@ -124,6 +125,7 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthService>(context);
     final friendsService = Provider.of<FriendsService>(context);
+    final themeService = Provider.of<ThemeService>(context);
     final user = auth.currentUser;
 
     return Drawer(
@@ -249,7 +251,7 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                                         color: AppColors.primary, size: 16),
                                     const SizedBox(width: 6),
                                     Text(
-                                      user?.friendCode ?? '#EXP-0000',
+                                      user?.friendCode ?? 'K9X2M4',
                                       style: const TextStyle(
                                         color: AppColors.secondary,
                                         fontWeight: FontWeight.bold,
@@ -439,45 +441,113 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
 
                   const SizedBox(height: 16),
 
-                  // MODO FANTASMA
+                  // TEMA ESCURO / CLARO
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceCard,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppColors.surfaceCardLight),
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
-                          children: [
-                            Text('👻', style: TextStyle(fontSize: 20)),
-                            SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Modo Fantasma',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                Text(
-                                  'Ocultar minha posição no mapa',
-                                  style: TextStyle(
-                                      color: AppColors.textMuted, fontSize: 11),
-                                ),
-                              ],
-                            ),
-                          ],
+                        Icon(
+                          themeService.isDarkMode
+                              ? Icons.dark_mode_rounded
+                              : Icons.light_mode_rounded,
+                          color: themeService.isDarkMode
+                              ? AppColors.primary
+                              : AppColors.secondary,
+                          size: 22,
                         ),
-                        Switch(
-                          value: user?.isGhostMode ?? false,
-                          activeColor: AppColors.secondary,
-                          onChanged: (val) => auth.toggleGhostMode(),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                themeService.isDarkMode
+                                    ? 'Tema Escuro'
+                                    : 'Tema Claro',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                themeService.isDarkMode
+                                    ? 'Visual noturno ativado'
+                                    : 'Visual diurno ativado',
+                                style: const TextStyle(
+                                    color: AppColors.textMuted, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 44,
+                          height: 28,
+                          child: FittedBox(
+                            child: Switch.adaptive(
+                              value: themeService.isDarkMode,
+                              activeColor: AppColors.secondary,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              onChanged: (val) => themeService.toggleTheme(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // MODO FANTASMA
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.surfaceCardLight),
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('👻', style: TextStyle(fontSize: 20)),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Modo Fantasma',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                'Ocultar minha posição no mapa',
+                                style: TextStyle(
+                                    color: AppColors.textMuted, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 44,
+                          height: 28,
+                          child: FittedBox(
+                            child: Switch.adaptive(
+                              value: user?.isGhostMode ?? false,
+                              activeColor: AppColors.secondary,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              onChanged: (val) => auth.toggleGhostMode(),
+                            ),
+                          ),
                         ),
                       ],
                     ),

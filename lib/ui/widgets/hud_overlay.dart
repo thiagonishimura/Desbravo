@@ -9,7 +9,9 @@ class HudTopBar extends StatelessWidget {
   final VoidCallback onOpenStats;
   final VoidCallback onOpenPois;
   final VoidCallback onOpenFriends;
+  final VoidCallback onOpenMessages;
   final int onlineFriendsCount;
+  final int unreadMessagesCount;
 
   const HudTopBar({
     super.key,
@@ -18,7 +20,9 @@ class HudTopBar extends StatelessWidget {
     required this.onOpenStats,
     required this.onOpenPois,
     required this.onOpenFriends,
+    required this.onOpenMessages,
     this.onlineFriendsCount = 0,
+    this.unreadMessagesCount = 0,
   });
 
   @override
@@ -53,44 +57,55 @@ class HudTopBar extends StatelessWidget {
               ),
               child: Column(
                 children: [
+                  // LINHA 1: Perfil do Explorador, Rank, Nível e Atalho de Mensagens
                   Row(
                     children: [
-                      // Botão do Menu Principal / Perfil
-                      IconButton(
-                        onPressed: onOpenMenu,
-                        tooltip: 'Menu Principal',
-                        icon: const Icon(Icons.menu_rounded,
-                            color: AppColors.primary, size: 24),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
+                      // Botão do Menu Principal
+                      Tooltip(
+                        message: 'Menu Principal',
+                        child: InkWell(
+                          onTap: onOpenMenu,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.surfaceCardLight.withOpacity(0.5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.menu_rounded,
+                                color: AppColors.primary, size: 20),
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
 
                       // Badge de Nível
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [AppColors.primary, Color(0xFF0284C7)],
                           ),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           'Nvl ${stats.level}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                            fontSize: 11,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
 
-                      // Título do Rank
+                      // Título do Rank e XP (EXPANDIDO: espaço total sem compressão vertical)
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               stats.rankTitle,
@@ -99,6 +114,7 @@ class HudTopBar extends StatelessWidget {
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
@@ -107,83 +123,65 @@ class HudTopBar extends StatelessWidget {
                                 color: AppColors.textSecondary,
                                 fontSize: 11,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
 
-                      // Botão de Pontos Turísticos
-                      IconButton(
-                        onPressed: onOpenPois,
-                        tooltip: 'Pontos Históricos',
-                        icon: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            const Icon(Icons.account_balance_rounded,
-                                color: AppColors.secondary, size: 24),
-                            if (stats.totalPoisUnlocked > 0)
-                              Positioned(
-                                right: -4,
-                                top: -4,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.accentGreen,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    '${stats.totalPoisUnlocked}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
+                      // Botão de Mensagens (Chat Rápido) com Badge de Não Lidas
+                      Tooltip(
+                        message: 'Mensagens dos Amigos',
+                        child: InkWell(
+                          onTap: onOpenMessages,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.surfaceCardLight.withOpacity(0.5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                const Icon(Icons.chat_bubble_rounded,
+                                    color: AppColors.secondary, size: 20),
+                                if (unreadMessagesCount > 0)
+                                  Positioned(
+                                    right: -6,
+                                    top: -6,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: Colors.redAccent,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.red.withOpacity(0.6),
+                                            blurRadius: 4,
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        unreadMessagesCount > 9
+                                            ? '9+'
+                                            : '$unreadMessagesCount',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 8,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
-                          ],
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-
-                      // Botão de Amigos no Mapa
-                      IconButton(
-                        onPressed: onOpenFriends,
-                        tooltip: 'Amigos Exploradores',
-                        icon: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            const Icon(Icons.people_alt_rounded,
-                                color: AppColors.primary, size: 24),
-                            if (onlineFriendsCount > 0)
-                              Positioned(
-                                right: -4,
-                                top: -4,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.accentGreen,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    '$onlineFriendsCount',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-
-                      // Botão de Estatísticas
-                      IconButton(
-                        onPressed: onOpenStats,
-                        tooltip: 'Conquistas e Estatísticas',
-                        icon: const Icon(Icons.emoji_events_rounded,
-                            color: AppColors.secondary, size: 24),
                       ),
                     ],
                   ),
@@ -192,49 +190,87 @@ class HudTopBar extends StatelessWidget {
 
                   // Barra de XP
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: stats.levelProgress,
                       backgroundColor: AppColors.surfaceCardLight,
                       valueColor: const AlwaysStoppedAnimation<Color>(
                           AppColors.secondary),
-                      minHeight: 5,
+                      minHeight: 4,
                     ),
                   ),
 
                   const SizedBox(height: 8),
 
-                  // Mini Métricas (Área Descoberta e Distância)
+                  // LINHA 2: Métricas de Exploração (Esquerda) + Acessos Rápidos (Direita)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.visibility_rounded,
-                              color: AppColors.primary, size: 14),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Área Revelada: $areaFormatted',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
+                      // Métricas: Área e Distância
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.visibility_rounded,
+                                color: AppColors.primary, size: 13),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                areaFormatted,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            const Icon(Icons.directions_walk_rounded,
+                                color: AppColors.accentGreen, size: 13),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                '${(stats.totalDistanceMeters / 1000).toStringAsFixed(2)} km',
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+
+                      // Botões Rápidos: Locais, Amigos e Conquistas
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.directions_walk_rounded,
-                              color: AppColors.accentGreen, size: 14),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${(stats.totalDistanceMeters / 1000).toStringAsFixed(2)} km',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                            ),
+                          _buildTopIconBtn(
+                            icon: Icons.account_balance_rounded,
+                            color: AppColors.secondary,
+                            tooltip: 'Pontos Históricos',
+                            badgeCount: stats.totalPoisUnlocked,
+                            badgeColor: AppColors.accentGreen,
+                            onTap: onOpenPois,
+                          ),
+                          const SizedBox(width: 6),
+                          _buildTopIconBtn(
+                            icon: Icons.people_alt_rounded,
+                            color: AppColors.primary,
+                            tooltip: 'Amigos no Mapa',
+                            badgeCount: onlineFriendsCount,
+                            badgeColor: AppColors.accentGreen,
+                            onTap: onOpenFriends,
+                          ),
+                          const SizedBox(width: 6),
+                          _buildTopIconBtn(
+                            icon: Icons.emoji_events_rounded,
+                            color: AppColors.secondary,
+                            tooltip: 'Conquistas & Estatísticas',
+                            onTap: onOpenStats,
                           ),
                         ],
                       ),
@@ -244,6 +280,62 @@ class HudTopBar extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopIconBtn({
+    required IconData icon,
+    required Color color,
+    required String tooltip,
+    required VoidCallback onTap,
+    int badgeCount = 0,
+    Color badgeColor = AppColors.accentGreen,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceCardLight.withOpacity(0.4),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(icon, color: color, size: 18),
+              if (badgeCount > 0)
+                Positioned(
+                  right: -4,
+                  top: -4,
+                  child: Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      shape: BoxShape.circle,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 14,
+                      minHeight: 14,
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 8,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -282,7 +374,7 @@ class MapControlsOverlay extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Seletor de Modo: Névoa vs Calor
+          // Seletor de Modo: Névoa vs Calor vs Limpo
           Container(
             decoration: BoxDecoration(
               color: AppColors.darkBackground.withOpacity(0.92),
@@ -307,6 +399,11 @@ class MapControlsOverlay extends StatelessWidget {
                   title: 'Calor 🔥',
                   isSelected: currentMode == MapRenderMode.heatmap,
                   onTap: () => onModeChanged(MapRenderMode.heatmap),
+                ),
+                _buildModeButton(
+                  title: 'Limpo 🗺️',
+                  isSelected: currentMode == MapRenderMode.clean,
+                  onTap: () => onModeChanged(MapRenderMode.clean),
                 ),
               ],
             ),

@@ -13,6 +13,7 @@ class FriendsService extends ChangeNotifier {
 
   List<FriendModel> _friends = [];
   bool _isLoading = false;
+  int _unreadMessagesCount = 0;
 
   StreamSubscription<QuerySnapshot>? _friendsCollectionSub;
   StreamSubscription<QuerySnapshot>? _eventsCollectionSub;
@@ -28,8 +29,16 @@ class FriendsService extends ChangeNotifier {
   List<FriendModel> get friends => _friends;
   bool get isLoading => _isLoading;
   int get onlineFriendsCount => _friends.where((f) => f.isOnline).length;
+  int get unreadMessagesCount => _unreadMessagesCount;
   Stream<Map<String, dynamic>> get incomingEvents =>
       _incomingEventsController.stream;
+
+  void markMessagesAsRead() {
+    if (_unreadMessagesCount > 0) {
+      _unreadMessagesCount = 0;
+      notifyListeners();
+    }
+  }
 
   void _onAuthChanged() {
     if (_authService.currentUser != null) {
@@ -37,6 +46,7 @@ class FriendsService extends ChangeNotifier {
     } else {
       _cancelFirestoreSubscriptions();
       _friends.clear();
+      _unreadMessagesCount = 0;
       notifyListeners();
     }
   }
@@ -152,6 +162,11 @@ class FriendsService extends ChangeNotifier {
         if (change.type == DocumentChangeType.added) {
           final data = change.doc.data();
           if (data != null) {
+            final type = data['type'] as String? ?? '';
+            if (type == 'message' || type == 'wave') {
+              _unreadMessagesCount++;
+              notifyListeners();
+            }
             _incomingEventsController.add(data);
             // Deleta o evento processado para evitar repetição
             change.doc.reference.delete().catchError((_) {});
@@ -185,22 +200,27 @@ class FriendsService extends ChangeNotifier {
     }
   }
 
-  /// Adiciona um amigo pelo Código de Explorador (#EXP-XXXX) com vínculo mútuo no Firestore
+  /// Adiciona um amigo pelo Código de Explorador (6 caracteres ou #EXP-XXXX) com vínculo mútuo no Firestore
   Future<Map<String, dynamic>> addFriendByCode(String inputCode) async {
-    final cleanCode = inputCode.trim().toUpperCase();
+    final cleanCode = inputCode
+        .trim()
+        .toUpperCase()
+        .replaceAll('#', '')
+        .replaceAll('EXP-', '');
 
     if (cleanCode.isEmpty) {
       return {
         'success': false,
-        'message': 'Por favor, digite o código de explorador.'
+        'message': 'Por favor, digite o código de 6 caracteres do seu amigo.'
       };
     }
 
-    final formattedCode = cleanCode.startsWith('#') ? cleanCode : '#$cleanCode';
-
     // Não pode adicionar a si mesmo
-    if (_authService.currentUser != null &&
-        _authService.currentUser!.friendCode.toUpperCase() == formattedCode) {
+    final myCode = _authService.currentUser?.friendCode
+        .toUpperCase()
+        .replaceAll('#', '')
+        .replaceAll('EXP-', '');
+    if (myCode != null && myCode == cleanCode) {
       return {
         'success': false,
         'message': 'Você não pode adicionar o seu próprio código!'
@@ -208,7 +228,9 @@ class FriendsService extends ChangeNotifier {
     }
 
     // Verifica se já é amigo
-    if (_friends.any((f) => f.friendCode.toUpperCase() == formattedCode)) {
+    if (_friends.any((f) =>
+        f.friendCode.toUpperCase().replaceAll('#', '').replaceAll('EXP-', '') ==
+        cleanCode)) {
       return {
         'success': false,
         'message': 'Este explorador já está na sua lista de amigos!'
@@ -224,17 +246,33 @@ class FriendsService extends ChangeNotifier {
     }
 
     try {
-      // 1. Busca o amigo real no Firebase Firestore
-      final query = await FirebaseFirestore.instance
+      // 1. Busca o amigo real no Firebase Firestore (tenta o código de 6 dígitos e também o formato legado #EXP-)
+      var query = await FirebaseFirestore.instance
           .collection('users')
-          .where('friendCode', isEqualTo: formattedCode)
+          .where('friendCode', isEqualTo: cleanCode)
           .limit(1)
           .get();
 
       if (query.docs.isEmpty) {
+        query = await FirebaseFirestore.instance
+            .collection('users')
+            .where('friendCode', isEqualTo: '#EXP-')
+            .limit(1)
+            .get();
+      }
+
+      if (query.docs.isEmpty) {
+        query = await FirebaseFirestore.instance
+            .collection('users')
+            .where('friendCode', isEqualTo: inputCode.trim().toUpperCase())
+            .limit(1)
+            .get();
+      }
+
+      if (query.docs.isEmpty) {
         return {
           'success': false,
-          'message': 'Nenhum explorador encontrado com o código $formattedCode.'
+          'message': 'Nenhum explorador encontrado com o código $inputCode.'
         };
       }
 
@@ -299,7 +337,8 @@ class FriendsService extends ChangeNotifier {
       debugPrint('Erro ao adicionar amigo no Firestore: $e');
       return {
         'success': false,
-        'message': 'Erro ao conectar ao servidor. Verifique a internet e tente novamente.'
+        'message':
+            'Erro ao conectar ao servidor. Verifique a internet e tente novamente.'
       };
     }
   }
@@ -369,12 +408,15 @@ class FriendsService extends ChangeNotifier {
       // 2. Atualiza metadados da conversa
       final chatDocRef =
           FirebaseFirestore.instance.collection('chats').doc(chatId);
-      batch.set(chatDocRef, {
-        'participants': [myUser.id, friend.id],
-        'lastMessage': '👋 Acenou para você!',
-        'lastTimestamp': DateTime.now().millisecondsSinceEpoch,
-        'lastSenderId': myUser.id,
-      }, SetOptions(merge: true));
+      batch.set(
+          chatDocRef,
+          {
+            'participants': [myUser.id, friend.id],
+            'lastMessage': '👋 Acenou para você!',
+            'lastTimestamp': DateTime.now().millisecondsSinceEpoch,
+            'lastSenderId': myUser.id,
+          },
+          SetOptions(merge: true));
 
       // 3. Notificação instantânea no celular do amigo
       final eventRef = FirebaseFirestore.instance
@@ -428,12 +470,15 @@ class FriendsService extends ChangeNotifier {
       // 2. Atualiza resumo do chat
       final chatDocRef =
           FirebaseFirestore.instance.collection('chats').doc(chatId);
-      batch.set(chatDocRef, {
-        'participants': [myUser.id, friendId],
-        'lastMessage': cleanText,
-        'lastTimestamp': DateTime.now().millisecondsSinceEpoch,
-        'lastSenderId': myUser.id,
-      }, SetOptions(merge: true));
+      batch.set(
+          chatDocRef,
+          {
+            'participants': [myUser.id, friendId],
+            'lastMessage': cleanText,
+            'lastTimestamp': DateTime.now().millisecondsSinceEpoch,
+            'lastSenderId': myUser.id,
+          },
+          SetOptions(merge: true));
 
       // 3. Notifica o amigo via evento
       final eventRef = FirebaseFirestore.instance

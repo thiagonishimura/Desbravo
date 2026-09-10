@@ -9,6 +9,7 @@ import 'gamification_service.dart';
 enum MapRenderMode {
   fogOfWar, // Modo Névoa de Guerra (revela onde passou)
   heatmap, // Modo Mapa de Calor (intensidade de visitas)
+  clean, // Modo Mapa Limpo (ruas claras e focadas, apenas avatar e amigos)
 }
 
 class ExplorationService extends ChangeNotifier {

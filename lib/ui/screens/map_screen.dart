@@ -243,12 +243,18 @@ class _MapScreenState extends State<MapScreen> {
               },
             ),
             children: [
-              // 1. Camada de Tiles do Mapa (OpenStreetMap oficial sem marca d'água com filtro escuro)
+              // 1. Camada de Tiles do Mapa (OpenStreetMap oficial sem marca d'água)
               TileLayer(
                 urlTemplate: AppConstants.tileServerOsm,
                 userAgentPackageName: 'com.mapadescoberta.app',
-                backgroundColor: AppColors.darkBackground,
+                backgroundColor: exploration.renderMode == MapRenderMode.clean
+                    ? const Color(0xFFF1F5F9)
+                    : AppColors.darkBackground,
                 tileBuilder: (context, tileWidget, tile) {
+                  // No modo Limpo, exibe o mapa claro nativo com nomes de ruas e bairros nítidos
+                  if (exploration.renderMode == MapRenderMode.clean) {
+                    return tileWidget;
+                  }
                   return ColorFiltered(
                     colorFilter: const ColorFilter.matrix(<double>[
                       -0.78,
@@ -292,10 +298,11 @@ class _MapScreenState extends State<MapScreen> {
                   cells: exploration.heatmapCells,
                 ),
 
-              // 4. Marcadores de Pontos Turísticos Reais
-              MarkerLayer(
-                markers: _buildPoiMarkers(context, gamification.touristSpots),
-              ),
+              // 4. Marcadores de Pontos Turísticos Reais (ocultos no modo Limpo para deixar foco apenas no usuário e amigos)
+              if (exploration.renderMode != MapRenderMode.clean)
+                MarkerLayer(
+                  markers: _buildPoiMarkers(context, gamification.touristSpots),
+                ),
 
               // 5. Marcadores de Amigos Exploradores no Mapa
               MarkerLayer(
@@ -324,10 +331,11 @@ class _MapScreenState extends State<MapScreen> {
             ],
           ),
 
-          // HUD SUPERIOR (Nível, Barra de XP, Área, Amigos e Acessos Rápidos)
+          // HUD SUPERIOR (Nível, Barra de XP, Área, Amigos, Mensagens e Acessos Rápidos)
           HudTopBar(
             stats: gamification.stats,
             onlineFriendsCount: friendsService.onlineFriendsCount,
+            unreadMessagesCount: friendsService.unreadMessagesCount,
             onOpenMenu: () => _scaffoldKey.currentState?.openDrawer(),
             onOpenStats: () {
               Navigator.of(context).push(
@@ -343,6 +351,9 @@ class _MapScreenState extends State<MapScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const FriendsScreen()),
               );
+            },
+            onOpenMessages: () {
+              _showQuickMessagesSheet(context, friendsService);
             },
           ),
 
@@ -376,7 +387,8 @@ class _MapScreenState extends State<MapScreen> {
     LatLng userPos,
   ) {
     return friends
-        .where((f) => !f.isGhostMode && (f.latitude != 0.0 || f.longitude != 0.0))
+        .where(
+            (f) => !f.isGhostMode && (f.latitude != 0.0 || f.longitude != 0.0))
         .map((friend) {
       return Marker(
         point: LatLng(friend.latitude, friend.longitude),
@@ -455,5 +467,201 @@ class _MapScreenState extends State<MapScreen> {
         },
       );
     }).toList();
+  }
+
+  /// Painel rápido de mensagens e conversas com amigos exploradores
+  void _showQuickMessagesSheet(
+      BuildContext context, FriendsService friendsService) {
+    friendsService.markMessagesAsRead();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.darkBackground,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final friends = friendsService.friends;
+        return SafeArea(
+          child: Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.textMuted.withOpacity(0.5),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(Icons.chat_bubble_rounded,
+                        color: AppColors.secondary, size: 22),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Mensagens e Conversas',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const FriendsScreen()),
+                        );
+                      },
+                      child: const Text('Ver Todos',
+                          style: TextStyle(
+                              color: AppColors.primary, fontSize: 13)),
+                    ),
+                  ],
+                ),
+                const Text(
+                  'Converse em tempo real com seus amigos exploradores',
+                  style:
+                      TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                ),
+                const SizedBox(height: 16),
+                if (friends.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      children: [
+                        const Text('🤠', style: TextStyle(fontSize: 32)),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Nenhum amigo adicionado ainda',
+                          style: TextStyle(
+                              color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Adicione amigos pelo código #EXP-XXXX para conversar no mapa!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: AppColors.textMuted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const FriendsScreen()),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: const Color(0xFF0F172A),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text('Adicionar Amigo'),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height * 0.45,
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: friends.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (c, index) {
+                        final friend = friends[index];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                                color: AppColors.surfaceCardLight
+                                    .withOpacity(0.5)),
+                          ),
+                          tileColor: AppColors.surfaceCard,
+                          leading: Stack(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor:
+                                    AppColors.primary.withOpacity(0.2),
+                                child: const Text('🤠',
+                                    style: TextStyle(fontSize: 20)),
+                              ),
+                              if (friend.isOnline)
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.accentGreen,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                          color: AppColors.surfaceCard,
+                                          width: 2),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          title: Text(
+                            friend.name,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            friend.statusMessage.isNotEmpty
+                                ? '"${friend.statusMessage}"'
+                                : 'Toque para conversar...',
+                            style: const TextStyle(
+                                color: AppColors.textSecondary, fontSize: 12),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Icon(Icons.chat_bubble_rounded,
+                              color: AppColors.primary, size: 18),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ChatScreen(friend: friend),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

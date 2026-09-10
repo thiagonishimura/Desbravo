@@ -7,6 +7,9 @@ import 'package:mapa_descoberta/models/tracked_point.dart';
 import 'package:mapa_descoberta/models/user_profile.dart';
 import 'package:mapa_descoberta/models/user_stats.dart';
 import 'package:mapa_descoberta/services/auth_service.dart';
+import 'package:mapa_descoberta/services/exploration_service.dart';
+import 'package:mapa_descoberta/services/friends_service.dart';
+import 'package:mapa_descoberta/services/theme_service.dart';
 
 void main() {
   group('GeoUtils Unit Tests', () {
@@ -206,6 +209,46 @@ void main() {
       final restored = ChatMessage.fromMap(map, id: 'msg_1');
       expect(restored.text, 'Acenou para você! 👋');
       expect(restored.isWave, true);
+    });
+
+    test('MapRenderMode supports clean mode', () {
+      expect(MapRenderMode.values.contains(MapRenderMode.clean), true);
+      expect(MapRenderMode.clean.toString(), contains('clean'));
+    });
+
+    test(
+        'FriendsService tracks unread messages and clears with markMessagesAsRead',
+        () {
+      final auth = AuthService();
+      final friendsService = FriendsService(auth);
+
+      expect(friendsService.unreadMessagesCount, 0);
+      friendsService.markMessagesAsRead();
+      expect(friendsService.unreadMessagesCount, 0);
+    });
+
+    test(
+        'AuthService.generateFriendCode generates 6-character alphanumeric code',
+        () {
+      final code1 = AuthService.generateFriendCode();
+      final code2 = AuthService.generateFriendCode();
+
+      expect(code1.length, 6);
+      expect(code2.length, 6);
+      expect(code1, isNot(contains('#EXP-')));
+      expect(RegExp(r'^[A-Z0-9]{6}$').hasMatch(code1), true);
+      expect(RegExp(r'^[A-Z0-9]{6}$').hasMatch(code2), true);
+    });
+
+    test('ThemeService defaults to dark mode and toggles correctly', () async {
+      final theme = ThemeService();
+      expect(theme.isDarkMode, true);
+
+      await theme.toggleTheme();
+      expect(theme.isDarkMode, false);
+
+      await theme.toggleTheme();
+      expect(theme.isDarkMode, true);
     });
   });
 }

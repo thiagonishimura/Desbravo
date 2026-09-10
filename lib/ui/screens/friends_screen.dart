@@ -26,7 +26,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
   void initState() {
     super.initState();
     final auth = Provider.of<AuthService>(context, listen: false);
-    _statusController.text = auth.currentUser?.statusMessage ?? 'Explorando o mapa! 🧭';
+    _statusController.text =
+        auth.currentUser?.statusMessage ?? 'Explorando o mapa! 🧭';
   }
 
   @override
@@ -98,7 +99,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
           ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          icon:
+              const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -140,7 +142,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: AppColors.primary.withOpacity(0.2),
-                          border: Border.all(color: AppColors.primary, width: 1.5),
+                          border:
+                              Border.all(color: AppColors.primary, width: 1.5),
                         ),
                         child: const Center(
                           child: Text('🤠', style: TextStyle(fontSize: 24)),
@@ -172,16 +175,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
                       ),
                       // Código de Amigo com botão de copiar
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
                           color: AppColors.surfaceCardLight,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.secondary.withOpacity(0.6)),
+                          border: Border.all(
+                              color: AppColors.secondary.withOpacity(0.6)),
                         ),
                         child: InkWell(
                           onTap: () {
                             if (user?.friendCode != null) {
-                              Clipboard.setData(ClipboardData(text: user!.friendCode));
+                              Clipboard.setData(
+                                  ClipboardData(text: user!.friendCode));
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -197,7 +203,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                user?.friendCode ?? '#EXP-0000',
+                                user?.friendCode ?? 'K9X2M4',
                                 style: const TextStyle(
                                   color: AppColors.secondary,
                                   fontWeight: FontWeight.bold,
@@ -244,8 +250,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         icon: Icon(
-                          _isEditingStatus ? Icons.check_circle_rounded : Icons.edit_rounded,
-                          color: _isEditingStatus ? AppColors.accentGreen : AppColors.primary,
+                          _isEditingStatus
+                              ? Icons.check_circle_rounded
+                              : Icons.edit_rounded,
+                          color: _isEditingStatus
+                              ? AppColors.accentGreen
+                              : AppColors.primary,
                           size: 18,
                         ),
                         onPressed: () {
@@ -266,10 +276,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         Expanded(
                           child: TextField(
                             controller: _statusController,
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 13),
                             decoration: InputDecoration(
                               hintText: 'Digite o que você está fazendo...',
-                              hintStyle: const TextStyle(color: AppColors.textMuted),
+                              hintStyle:
+                                  const TextStyle(color: AppColors.textMuted),
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 8),
@@ -277,7 +289,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
                               filled: true,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: BorderSide(color: AppColors.primary.withOpacity(0.5)),
+                                borderSide: BorderSide(
+                                    color: AppColors.primary.withOpacity(0.5)),
                               ),
                             ),
                           ),
@@ -287,14 +300,16 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           onPressed: _saveStatusMessage,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
                             minimumSize: Size.zero,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           child: const Text('Salvar',
-                              style: TextStyle(color: Colors.black, fontSize: 12)),
+                              style:
+                                  TextStyle(color: Colors.black, fontSize: 12)),
                         ),
                       ],
                     )
@@ -314,30 +329,41 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Modo Fantasma 👻',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Modo Fantasma 👻',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          Text(
-                            'Oculta sua localização em tempo real para amigos',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 11,
+                            Text(
+                              'Oculta sua localização em tempo real para amigos',
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 11,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      Switch(
-                        value: user?.isGhostMode ?? false,
-                        activeColor: AppColors.secondary,
-                        onChanged: (val) => auth.toggleGhostMode(),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 44,
+                        height: 28,
+                        child: FittedBox(
+                          child: Switch.adaptive(
+                            value: user?.isGhostMode ?? false,
+                            activeColor: AppColors.secondary,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onChanged: (val) => auth.toggleGhostMode(),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -368,7 +394,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Insira o Código de Explorador do seu amigo (ex: #EXP-1001)',
+                    'Insira o Código de 6 dígitos do seu amigo (ex: K9X2M4)',
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 12,
@@ -381,15 +407,20 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         child: TextField(
                           controller: _codeController,
                           textCapitalization: TextCapitalization.characters,
+                          maxLength: 10,
                           style: const TextStyle(
                             color: Colors.white,
                             fontFamily: 'monospace',
                             fontWeight: FontWeight.bold,
+                            letterSpacing: 1.5,
                           ),
                           decoration: InputDecoration(
-                            hintText: '#EXP-XXXX',
-                            hintStyle: const TextStyle(color: AppColors.textMuted),
-                            prefixIcon: const Icon(Icons.tag_rounded, color: AppColors.primary),
+                            counterText: '',
+                            hintText: 'Ex: K9X2M4',
+                            hintStyle: const TextStyle(
+                                color: AppColors.textMuted, letterSpacing: 1.5),
+                            prefixIcon: const Icon(Icons.qr_code_rounded,
+                                color: AppColors.primary),
                             fillColor: AppColors.darkBackground,
                             filled: true,
                             contentPadding: const EdgeInsets.symmetric(
@@ -407,7 +438,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: const Color(0xFF0F172A),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -431,7 +463,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.people_alt_rounded, color: AppColors.primary, size: 20),
+                    const Icon(Icons.people_alt_rounded,
+                        color: AppColors.primary, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       'Amigos no Mapa (${friendsService.friends.length})',
@@ -471,13 +504,15 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     SizedBox(height: 8),
                     Text(
                       'Nenhum amigo adicionado ainda',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                     SizedBox(height: 4),
                     Text(
                       'Compartilhe seu código de explorador ou adicione amigos acima para vê-los no mapa!',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
                     ),
                   ],
                 ),
@@ -579,8 +614,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     height: 12,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: friend.isOnline ? AppColors.accentGreen : AppColors.textMuted,
-                      border: Border.all(color: AppColors.darkBackground, width: 2),
+                      color: friend.isOnline
+                          ? AppColors.accentGreen
+                          : AppColors.textMuted,
+                      border:
+                          Border.all(color: AppColors.darkBackground, width: 2),
                     ),
                   ),
                 ),
@@ -632,13 +670,18 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.near_me_rounded, size: 12, color: AppColors.primary),
+                      const Icon(Icons.near_me_rounded,
+                          size: 12, color: AppColors.primary),
                       const SizedBox(width: 4),
-                      Text(
-                        'A $distFormatted • ${friend.friendCode}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
+                      Expanded(
+                        child: Text(
+                          'A $distFormatted • ${friend.friendCode}',
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 11,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -648,26 +691,47 @@ class _FriendsScreenState extends State<FriendsScreen> {
             ),
 
             // Ações: Chat 1x1 / Ver Detalhes / Remover
-            IconButton(
-              icon: const Icon(Icons.chat_rounded, color: AppColors.primary, size: 20),
-              tooltip: 'Conversar',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => ChatScreen(friend: friend)),
-                );
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.info_outline_rounded, color: AppColors.secondary, size: 20),
-              tooltip: 'Ver Detalhes',
-              onPressed: () {
-                FriendInfoDialog.show(context, friend, distanceMeters);
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.close_rounded, color: AppColors.textMuted, size: 18),
-              tooltip: 'Remover amigo',
-              onPressed: onDelete,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(4),
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.chat_rounded,
+                      color: AppColors.primary, size: 18),
+                  tooltip: 'Conversar',
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => ChatScreen(friend: friend)),
+                    );
+                  },
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(4),
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.info_outline_rounded,
+                      color: AppColors.secondary, size: 18),
+                  tooltip: 'Ver Detalhes',
+                  onPressed: () {
+                    FriendInfoDialog.show(context, friend, distanceMeters);
+                  },
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(4),
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.close_rounded,
+                      color: AppColors.textMuted, size: 16),
+                  tooltip: 'Remover amigo',
+                  onPressed: onDelete,
+                ),
+              ],
             ),
           ],
         ),
@@ -680,7 +744,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.darkBackground,
-        title: const Text('Remover Amigo?', style: TextStyle(color: Colors.white)),
+        title:
+            const Text('Remover Amigo?', style: TextStyle(color: Colors.white)),
         content: Text(
           'Deseja remover ${friend.name} da sua lista de amigos?',
           style: const TextStyle(color: AppColors.textSecondary),
@@ -688,12 +753,14 @@ class _FriendsScreenState extends State<FriendsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancelar', style: TextStyle(color: AppColors.textMuted)),
+            child: const Text('Cancelar',
+                style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.of(ctx).pop();
-              Provider.of<FriendsService>(context, listen: false).removeFriend(friend.id);
+              Provider.of<FriendsService>(context, listen: false)
+                  .removeFriend(friend.id);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             child: const Text('Remover', style: TextStyle(color: Colors.white)),
@@ -703,4 +770,3 @@ class _FriendsScreenState extends State<FriendsScreen> {
     );
   }
 }
-

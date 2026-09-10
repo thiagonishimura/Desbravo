@@ -74,6 +74,15 @@ class AuthService extends ChangeNotifier {
   }
 
   /// Cadastro com e-mail e telefone obrigatórios integrado ao Firebase
+  /// Gera um código exclusivo com 6 caracteres alfanuméricos (ex: K9X2M4)
+  static String generateFriendCode() {
+    const chars =
+        'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Sem 0/O e 1/I para máxima legibilidade
+    final rnd = math.Random();
+    return List.generate(6, (_) => chars[rnd.nextInt(chars.length)]).join();
+  }
+
+  /// Cadastro com e-mail, telefone e senha obrigatórios integrado ao Firebase
   Future<bool> register({
     required String name,
     required String email,
@@ -84,9 +93,7 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final rnd = math.Random();
-      final codeNum = rnd.nextInt(9000) + 1000;
-      final friendCode = '#EXP-$codeNum';
+      final friendCode = generateFriendCode();
       String userId = 'user_${DateTime.now().millisecondsSinceEpoch}';
 
       // 1. Integração com Firebase Authentication
@@ -191,8 +198,7 @@ class AuthService extends ChangeNotifier {
       }
 
       // 3. Primeiro login simulado caso entre em modo teste
-      final rnd = math.Random();
-      final friendCode = '#EXP-${rnd.nextInt(9000) + 1000}';
+      final friendCode = generateFriendCode();
       final newProfile = UserProfile(
         id: 'user_${DateTime.now().millisecondsSinceEpoch}',
         name: email.split('@').first,
