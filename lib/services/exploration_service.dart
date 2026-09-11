@@ -16,6 +16,7 @@ class ExplorationService extends ChangeNotifier {
   final DbHelper _dbHelper = DbHelper.instance;
   final GamificationService _gamificationService;
 
+  String? _currentUserId;
   MapRenderMode _renderMode = MapRenderMode.fogOfWar;
   double _discoveryRadiusMeters = AppConstants.defaultDiscoveryRadiusMeters;
 
@@ -33,10 +34,11 @@ class ExplorationService extends ChangeNotifier {
 
   ExplorationService(this._gamificationService);
 
-  Future<void> init(LatLng initialPos) async {
-    _trackedPoints = await _dbHelper.getAllTrackedPoints();
+  Future<void> init(LatLng initialPos, {String? userId}) async {
+    _currentUserId = userId;
+    _trackedPoints = await _dbHelper.getAllTrackedPoints(userId: _currentUserId);
 
-    // Se já existem pontos salvos no banco local
+    // Se já existem pontos salvos no banco local para este usuário
     if (_trackedPoints.isNotEmpty) {
       _recomputeTotals();
     } else {
@@ -90,6 +92,7 @@ class ExplorationService extends ChangeNotifier {
     }
 
     final newPoint = TrackedPoint(
+      userId: _currentUserId,
       latitude: pos.latitude,
       longitude: pos.longitude,
       timestamp: DateTime.now(),
@@ -137,7 +140,19 @@ class ExplorationService extends ChangeNotifier {
     _heatmapCells = GeoUtils.computeHeatmapCells(_trackedPoints);
   }
 
+  /// Limpa estado da memória no logout sem deletar dados do SQLite
+  void clearInMemory() {
+    _currentUserId = null;
+    _trackedPoints.clear();
+    _heatmapCells.clear();
+    _totalDistanceMeters = 0.0;
+    _totalAreaM2 = 0.0;
+    notifyListeners();
+  }
+
+  /// Limpa os dados persistidos do usuário atual
   Future<void> clearHistory() async {
+    await _dbHelper.clearAllData(userId: _currentUserId);
     _trackedPoints.clear();
     _heatmapCells.clear();
     _totalDistanceMeters = 0.0;

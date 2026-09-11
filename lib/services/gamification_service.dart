@@ -126,6 +126,13 @@ class GamificationService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adiciona XP manual ganho por atividades (como registrar foto de descoberta)
+  Future<void> addManualXp(int xp, {String? reason}) async {
+    _stats = _stats.copyWith(totalXp: _stats.totalXp + xp);
+    await _dbHelper.updateUserStats(_stats);
+    notifyListeners();
+  }
+
   Future<void> _updateAchievements(double distance, int poisUnlocked) async {
     for (int i = 0; i < _achievements.length; i++) {
       final ach = _achievements[i];

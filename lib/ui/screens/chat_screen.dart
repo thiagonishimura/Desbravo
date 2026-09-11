@@ -22,6 +22,17 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isSending = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Provider.of<FriendsService>(context, listen: false)
+            .markChatAsRead(widget.friend.id);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _textController.dispose();
     _scrollController.dispose();

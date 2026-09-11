@@ -11,10 +11,17 @@ class AuthService extends ChangeNotifier {
 
   UserProfile? _currentUser;
   bool _isLoading = false;
+  String? _errorMessage;
 
   UserProfile? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
   bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
+  void clearError() {
+    _errorMessage = null;
+    notifyListeners();
+  }
 
   Future<void> init() async {
     _isLoading = true;
@@ -73,7 +80,6 @@ class AuthService extends ChangeNotifier {
     return null;
   }
 
-  /// Cadastro com e-mail e telefone obrigatórios integrado ao Firebase
   /// Gera um código exclusivo com 6 caracteres alfanuméricos (ex: K9X2M4)
   static String generateFriendCode() {
     const chars =
@@ -82,7 +88,7 @@ class AuthService extends ChangeNotifier {
     return List.generate(6, (_) => chars[rnd.nextInt(chars.length)]).join();
   }
 
-  /// Cadastro com e-mail, telefone e senha obrigatórios integrado ao Firebase
+  /// Cadastro com e-mail, telefone e senha validado estritamente no Firebase
   Future<bool> register({
     required String name,
     required String email,
@@ -90,46 +96,43 @@ class AuthService extends ChangeNotifier {
     required String password,
   }) async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
 
     try {
-      final friendCode = generateFriendCode();
-      String userId = 'user_${DateTime.now().millisecondsSinceEpoch}';
+      final credential =
+          await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
 
-      // 1. Integração com Firebase Authentication
-      try {
-        final credential =
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: email.trim(),
-          password: password,
-        );
-        if (credential.user?.uid != null) {
-          userId = credential.user!.uid;
-        }
-      } catch (fbAuthError) {
-        debugPrint('Firebase Auth: $fbAuthError');
+      final uid = credential.user?.uid;
+      if (uid == null) {
+        _errorMessage = 'Não foi possível obter o ID do usuário após cadastro.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
       }
 
+      final friendCode = generateFriendCode();
       final newProfile = UserProfile(
-        id: userId,
+        id: uid,
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
         friendCode: friendCode,
         statusMessage: 'Explorando novos caminhos! 🧭',
+        avatarColorIndex: 0,
+        avatarEmoji: '🤠',
       );
 
-      // 2. Salva no Cloud Firestore
-      try {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(userId)
-            .set(newProfile.toMap());
-      } catch (fbStoreError) {
-        debugPrint('Firestore save: $fbStoreError');
-      }
+      // Salva no Cloud Firestore
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .set(newProfile.toMap());
 
-      // 3. Salva localmente em SharedPreferences
+      // Salva localmente em SharedPreferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefsKeyUser, json.encode(newProfile.toMap()));
 
@@ -137,88 +140,156 @@ class AuthService extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return true;
+    } on FirebaseAuthException catch (fbError) {
+      debugPrint('FirebaseAuthException no cadastro: ${fbError.code}');
+      switch (fbError.code) {
+        case 'email-already-in-use':
+          _errorMessage = 'Este e-mail já está cadastrado no sistema. Faça login.';
+          break;
+        case 'invalid-email':
+          _errorMessage = 'O formato do e-mail é inválido.';
+          break;
+        case 'weak-password':
+          _errorMessage = 'A senha escolhida é fraca. Use no mínimo 6 caracteres.';
+          break;
+        case 'network-request-failed':
+          _errorMessage = 'Sem conexão com a internet. Verifique sua rede.';
+          break;
+        default:
+          _errorMessage = fbError.message ?? 'Falha ao realizar cadastro.';
+      }
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
-      debugPrint('Erro no cadastro: $e');
+      debugPrint('Erro inesperado no cadastro: $e');
+      _errorMessage = 'Erro no servidor de autenticação: $e';
       _isLoading = false;
       notifyListeners();
       return false;
     }
   }
 
-  /// Login com e-mail e senha integrado ao Firebase
+  /// Login com e-mail e senha validado estritamente contra o Firebase
   Future<bool> login({
     required String email,
     required String password,
   }) async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
 
     try {
-      // 1. Tenta autenticar pelo Firebase Authentication
-      try {
-        final credential =
-            await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email.trim(),
-          password: password,
-        );
-
-        final uid = credential.user?.uid;
-        if (uid != null) {
-          final doc = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .get();
-          if (doc.exists && doc.data() != null) {
-            _currentUser = UserProfile.fromMap(doc.data()!);
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(
-                _prefsKeyUser, json.encode(_currentUser!.toMap()));
-            _isLoading = false;
-            notifyListeners();
-            return true;
-          }
-        }
-      } catch (fbError) {
-        debugPrint('Firebase Login falhou ou offline: $fbError');
-      }
-
-      // 2. Fallback para verificação no banco local
-      final prefs = await SharedPreferences.getInstance();
-      final userJson = prefs.getString(_prefsKeyUser);
-
-      if (userJson != null) {
-        final map = json.decode(userJson) as Map<String, dynamic>;
-        final saved = UserProfile.fromMap(map);
-        if (saved.email.toLowerCase() == email.trim().toLowerCase()) {
-          _currentUser = saved;
-          _isLoading = false;
-          notifyListeners();
-          return true;
-        }
-      }
-
-      // 3. Primeiro login simulado caso entre em modo teste
-      final friendCode = generateFriendCode();
-      final newProfile = UserProfile(
-        id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-        name: email.split('@').first,
+      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email.trim(),
-        phone: '(91) 98888-7777',
-        friendCode: friendCode,
+        password: password,
       );
 
-      await prefs.setString(_prefsKeyUser, json.encode(newProfile.toMap()));
-      _currentUser = newProfile;
+      final uid = credential.user?.uid;
+      if (uid == null) {
+        _errorMessage = 'Identificador do usuário não encontrado.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
 
+      // Busca dados do usuário no Cloud Firestore
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+
+      UserProfile profile;
+      if (doc.exists && doc.data() != null) {
+        profile = UserProfile.fromMap(doc.data()!);
+      } else {
+        // Cria perfil básico se a conta de Auth existia sem Firestore correspondente
+        final friendCode = generateFriendCode();
+        profile = UserProfile(
+          id: uid,
+          name: email.split('@').first,
+          email: email.trim(),
+          phone: '',
+          friendCode: friendCode,
+          statusMessage: 'Explorando o mapa! 🧭',
+          avatarColorIndex: 0,
+          avatarEmoji: '🤠',
+        );
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .set(profile.toMap());
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefsKeyUser, json.encode(profile.toMap()));
+
+      _currentUser = profile;
       _isLoading = false;
       notifyListeners();
       return true;
+    } on FirebaseAuthException catch (fbError) {
+      debugPrint('FirebaseAuthException no login: ${fbError.code}');
+      switch (fbError.code) {
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+        case 'invalid-email':
+          _errorMessage = 'email ou senha errada, tente novamente!';
+          break;
+        case 'user-disabled':
+          _errorMessage = 'Esta conta foi desativada por um administrador.';
+          break;
+        case 'too-many-requests':
+          _errorMessage = 'Muitas tentativas. Bloqueado temporariamente por segurança.';
+          break;
+        case 'network-request-failed':
+          _errorMessage = 'Falha de conexão com o servidor. Verifique sua internet.';
+          break;
+        default:
+          _errorMessage = 'email ou senha errada, tente novamente!';
+      }
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
-      debugPrint('Erro no login: $e');
+      debugPrint('Erro inesperado no login: $e');
+      _errorMessage = 'Não foi possível validar as informações no banco de dados.';
       _isLoading = false;
       notifyListeners();
       return false;
     }
+  }
+
+  /// Atualiza o avatar personalizado do explorador (cor e emoji)
+  Future<void> updateAvatar({
+    required int colorIndex,
+    required String emoji,
+  }) async {
+    if (_currentUser == null) return;
+
+    final updated = _currentUser!.copyWith(
+      avatarColorIndex: colorIndex,
+      avatarEmoji: emoji,
+    );
+    _currentUser = updated;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKeyUser, json.encode(updated.toMap()));
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(updated.id)
+          .set({
+        'avatarColorIndex': colorIndex,
+        'avatarEmoji': emoji,
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Erro ao atualizar avatar no Firestore: $e');
+    }
+
+    notifyListeners();
   }
 
   /// Atualiza a mensagem de status personalizada e sincroniza no Firestore

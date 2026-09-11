@@ -5,12 +5,15 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../models/user_stats.dart';
 import '../../services/auth_service.dart';
+import '../../services/exploration_service.dart';
 import '../../services/friends_service.dart';
 import '../../services/theme_service.dart';
 import '../screens/friends_screen.dart';
+import '../screens/discovery_gallery_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/stats_screen.dart';
 import '../screens/tourist_spots_screen.dart';
+import 'avatar_marker.dart';
 
 class ExplorerMenuDrawer extends StatefulWidget {
   final UserStats stats;
@@ -65,6 +68,206 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
     }
   }
 
+  void _showAvatarCustomizationDialog(BuildContext context, AuthService auth) {
+    final user = auth.currentUser;
+    int selectedColor = user?.avatarColorIndex ?? 0;
+    String selectedEmoji = user?.avatarEmoji ?? '🤠';
+
+    final availableEmojis = ['🤠', '🧢', '🪖', '👑', '🥷', '🦊', '🦁', '🧭'];
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final previewPrimary = AvatarMarker.getPrimaryColor(selectedColor);
+            final isDark = Provider.of<ThemeService>(context, listen: false).isDarkMode;
+
+            return AlertDialog(
+              backgroundColor: isDark ? AppColors.surfaceCard : Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: Row(
+                children: [
+                  const Text('🎨', style: TextStyle(fontSize: 24)),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Personalizar Avatar',
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Pré-visualização do Avatar
+                    Center(
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: previewPrimary.withOpacity(0.2),
+                          border: Border.all(color: previewPrimary, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: previewPrimary.withOpacity(0.35),
+                              blurRadius: 14,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Text(
+                            selectedEmoji,
+                            style: const TextStyle(fontSize: 38),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Seleção de Cor
+                    Text(
+                      'Cor do Uniforme & Radar:',
+                      style: TextStyle(
+                        color: isDark ? AppColors.textPrimary : const Color(0xFF0F172A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: List.generate(6, (index) {
+                        final color = AvatarMarker.getPrimaryColor(index);
+                        final isSelected = selectedColor == index;
+                        return GestureDetector(
+                          onTap: () {
+                            setDialogState(() {
+                              selectedColor = index;
+                            });
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: color,
+                              border: Border.all(
+                                color: isSelected ? Colors.white : Colors.transparent,
+                                width: isSelected ? 3 : 1,
+                              ),
+                              boxShadow: isSelected
+                                  ? [
+                                      BoxShadow(
+                                        color: color.withOpacity(0.7),
+                                        blurRadius: 8,
+                                        spreadRadius: 1,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: isSelected
+                                ? const Icon(Icons.check, color: Colors.white, size: 20)
+                                : null,
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Seleção de Emoji / Estilo
+                    Text(
+                      'Estilo do Explorador:',
+                      style: TextStyle(
+                        color: isDark ? AppColors.textPrimary : const Color(0xFF0F172A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: availableEmojis.map((emoji) {
+                        final isSelected = selectedEmoji == emoji;
+                        return GestureDetector(
+                          onTap: () {
+                            setDialogState(() {
+                              selectedEmoji = emoji;
+                            });
+                          },
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? previewPrimary.withOpacity(0.25)
+                                  : (isDark ? AppColors.surfaceCardLight : const Color(0xFFF1F5F9)),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isSelected ? previewPrimary : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(emoji, style: const TextStyle(fontSize: 22)),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(
+                    'Cancelar',
+                    style: TextStyle(color: isDark ? AppColors.textMuted : const Color(0xFF64748B)),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    await auth.updateAvatar(
+                      colorIndex: selectedColor,
+                      emoji: selectedEmoji,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: previewPrimary,
+                          behavior: SnackBarBehavior.floating,
+                          content: const Text('Avatar atualizado com sucesso! ✨'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: previewPrimary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Salvar Avatar',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _confirmLogout(BuildContext context, AuthService auth) {
     showDialog(
       context: context,
@@ -99,6 +302,9 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
             onPressed: () async {
               Navigator.of(ctx).pop(); // Fecha dialog
               Navigator.of(context).pop(); // Fecha drawer
+              final exploration =
+                  Provider.of<ExplorationService>(context, listen: false);
+              exploration.clearInMemory();
               await auth.logout();
               if (context.mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
@@ -127,9 +333,12 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
     final friendsService = Provider.of<FriendsService>(context);
     final themeService = Provider.of<ThemeService>(context);
     final user = auth.currentUser;
+    final isDark = themeService.isDarkMode;
+    final avatarColor =
+        AvatarMarker.getPrimaryColor(user?.avatarColorIndex ?? 0);
 
     return Drawer(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
       child: SafeArea(
         child: Column(
           children: [
@@ -143,32 +352,68 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                      gradient: LinearGradient(
+                        colors: isDark
+                            ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
+                            : [const Color(0xFFF1F5F9), const Color(0xFFE2E8F0)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(20),
-                      border:
-                          Border.all(color: AppColors.primary.withOpacity(0.4)),
+                      border: Border.all(
+                        color: avatarColor.withOpacity(0.5),
+                        width: 1.5,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.primary.withOpacity(0.25),
-                                border: Border.all(
-                                    color: AppColors.primary, width: 2),
-                              ),
-                              child: const Center(
-                                child:
-                                    Text('🤠', style: TextStyle(fontSize: 26)),
+                            // ÍCONE DO AVATAR CLICÁVEL PARA EDIÇÃO
+                            GestureDetector(
+                              onTap: () => _showAvatarCustomizationDialog(
+                                  context, auth),
+                              child: Stack(
+                                alignment: Alignment.bottomRight,
+                                children: [
+                                  Container(
+                                    width: 56,
+                                    height: 56,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: avatarColor.withOpacity(0.2),
+                                      border: Border.all(
+                                        color: avatarColor,
+                                        width: 2.5,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: avatarColor.withOpacity(0.3),
+                                          blurRadius: 8,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        user?.avatarEmoji ?? '🤠',
+                                        style: const TextStyle(fontSize: 28),
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: avatarColor,
+                                    ),
+                                    child: const Icon(
+                                      Icons.edit,
+                                      size: 10,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -178,8 +423,10 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                                 children: [
                                   Text(
                                     user?.name ?? 'Explorador',
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                       fontSize: 17,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -193,22 +440,43 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  Text(
-                                    user?.email ?? '',
-                                    style: const TextStyle(
-                                      color: AppColors.textMuted,
-                                      fontSize: 11,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  if (user?.phone.isNotEmpty ?? false)
-                                    Text(
-                                      user!.phone,
-                                      style: const TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 11,
+                                  const SizedBox(height: 2),
+                                  // BOTÃO RÁPIDO PARA EDITAR AVATAR
+                                  InkWell(
+                                    onTap: () => _showAvatarCustomizationDialog(
+                                        context, auth),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: avatarColor.withOpacity(0.15),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: avatarColor.withOpacity(0.4),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.palette_outlined,
+                                              size: 11,
+                                              color: AppColors.secondary),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Personalizar',
+                                            style: TextStyle(
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF0F172A),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -237,10 +505,12 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
-                              color: AppColors.surfaceCard,
+                              color: isDark ? AppColors.surfaceCard : Colors.white,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                  color: AppColors.primary.withOpacity(0.3)),
+                                  color: isDark
+                                      ? AppColors.primary.withOpacity(0.3)
+                                      : const Color(0xFFCBD5E1)),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -261,15 +531,19 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                                     ),
                                   ],
                                 ),
-                                const Row(
+                                Row(
                                   children: [
                                     Text('Copiar',
                                         style: TextStyle(
-                                            color: AppColors.textSecondary,
+                                            color: isDark
+                                                ? AppColors.textSecondary
+                                                : const Color(0xFF64748B),
                                             fontSize: 11)),
-                                    SizedBox(width: 4),
+                                    const SizedBox(width: 4),
                                     Icon(Icons.copy_rounded,
-                                        color: AppColors.textSecondary,
+                                        color: isDark
+                                            ? AppColors.textSecondary
+                                            : const Color(0xFF64748B),
                                         size: 13),
                                   ],
                                 ),
@@ -286,15 +560,20 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                           children: [
                             Text(
                               'Nível ${widget.stats.level}',
-                              style: const TextStyle(
-                                  color: Colors.white,
+                              style: TextStyle(
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold),
                             ),
                             Text(
                               '${widget.stats.totalXp} XP',
-                              style: const TextStyle(
-                                  color: AppColors.textSecondary, fontSize: 11),
+                              style: TextStyle(
+                                  color: isDark
+                                      ? AppColors.textSecondary
+                                      : const Color(0xFF64748B),
+                                  fontSize: 11),
                             ),
                           ],
                         ),
@@ -303,7 +582,9 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                           borderRadius: BorderRadius.circular(6),
                           child: LinearProgressIndicator(
                             value: widget.stats.levelProgress,
-                            backgroundColor: AppColors.surfaceCardLight,
+                            backgroundColor: isDark
+                                ? AppColors.surfaceCardLight
+                                : const Color(0xFFE2E8F0),
                             valueColor: const AlwaysStoppedAnimation<Color>(
                                 AppColors.secondary),
                             minHeight: 5,
@@ -319,23 +600,29 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceCard,
+                      color: isDark
+                          ? AppColors.surfaceCard
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                          color: AppColors.secondary.withOpacity(0.4)),
+                          color: isDark
+                              ? AppColors.secondary.withOpacity(0.4)
+                              : AppColors.secondary.withOpacity(0.3)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.chat_bubble_rounded,
+                            const Icon(Icons.chat_bubble_rounded,
                                 color: AppColors.secondary, size: 18),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 8),
                             Text(
                               'Minha Mensagem no Mapa',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -343,32 +630,48 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'Esta frase aparece em um balão quando os amigos clicam no seu boneco:',
                           style: TextStyle(
-                              color: AppColors.textMuted, fontSize: 11),
+                              color: isDark
+                                  ? AppColors.textMuted
+                                  : const Color(0xFF64748B),
+                              fontSize: 11),
                         ),
                         const SizedBox(height: 12),
 
                         // CAMPO DE TEXTO DA MENSAGEM
                         TextField(
                           controller: _statusController,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 13),
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              fontSize: 13),
                           maxLines: 2,
                           maxLength: 60,
                           decoration: InputDecoration(
                             hintText: 'Digite o que você está fazendo...',
-                            hintStyle:
-                                const TextStyle(color: AppColors.textMuted),
-                            fillColor: AppColors.darkBackground,
+                            hintStyle: TextStyle(
+                                color: isDark
+                                    ? AppColors.textMuted
+                                    : const Color(0xFF94A3B8)),
+                            fillColor: isDark
+                                ? AppColors.darkBackground
+                                : Colors.white,
                             filled: true,
-                            counterStyle: const TextStyle(
-                                color: AppColors.textMuted, fontSize: 10),
+                            counterStyle: TextStyle(
+                                color: isDark
+                                    ? AppColors.textMuted
+                                    : const Color(0xFF94A3B8),
+                                fontSize: 10),
                             contentPadding: const EdgeInsets.all(12),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
+                              borderSide: BorderSide(
+                                  color: isDark
+                                      ? Colors.transparent
+                                      : const Color(0xFFCBD5E1)),
                             ),
                           ),
                         ),
@@ -376,10 +679,13 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                         const SizedBox(height: 6),
 
                         // SUGESTÕES RÁPIDAS
-                        const Text(
+                        Text(
                           'Sugestões rápidas:',
                           style: TextStyle(
-                              color: AppColors.textSecondary, fontSize: 11),
+                              color: isDark
+                                  ? AppColors.textSecondary
+                                  : const Color(0xFF475569),
+                              fontSize: 11),
                         ),
                         const SizedBox(height: 6),
                         Wrap(
@@ -395,15 +701,21 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.darkBackground,
+                                  color: isDark
+                                      ? AppColors.darkBackground
+                                      : Colors.white,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                      color: AppColors.surfaceCardLight),
+                                      color: isDark
+                                          ? AppColors.surfaceCardLight
+                                          : const Color(0xFFCBD5E1)),
                                 ),
                                 child: Text(
                                   msg,
-                                  style: const TextStyle(
-                                      color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                      color: isDark
+                                          ? AppColors.textSecondary
+                                          : const Color(0xFF475569),
                                       fontSize: 11),
                                 ),
                               ),
@@ -446,9 +758,14 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceCard,
+                      color: isDark
+                          ? AppColors.surfaceCard
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.surfaceCardLight),
+                      border: Border.all(
+                          color: isDark
+                              ? AppColors.surfaceCardLight
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       children: [
@@ -470,8 +787,10 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                                 themeService.isDarkMode
                                     ? 'Tema Escuro'
                                     : 'Tema Claro',
-                                style: const TextStyle(
-                                    color: Colors.white,
+                                style: TextStyle(
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold),
                               ),
@@ -479,8 +798,11 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                                 themeService.isDarkMode
                                     ? 'Visual noturno ativado'
                                     : 'Visual diurno ativado',
-                                style: const TextStyle(
-                                    color: AppColors.textMuted, fontSize: 11),
+                                style: TextStyle(
+                                    color: isDark
+                                        ? AppColors.textMuted
+                                        : const Color(0xFF64748B),
+                                    fontSize: 11),
                               ),
                             ],
                           ),
@@ -509,29 +831,39 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceCard,
+                      color: isDark
+                          ? AppColors.surfaceCard
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.surfaceCardLight),
+                      border: Border.all(
+                          color: isDark
+                              ? AppColors.surfaceCardLight
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       children: [
                         const Text('👻', style: TextStyle(fontSize: 20)),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Modo Fantasma',
                                 style: TextStyle(
-                                    color: Colors.white,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold),
                               ),
                               Text(
                                 'Ocultar minha posição no mapa',
                                 style: TextStyle(
-                                    color: AppColors.textMuted, fontSize: 11),
+                                    color: isDark
+                                        ? AppColors.textMuted
+                                        : const Color(0xFF64748B),
+                                    fontSize: 11),
                               ),
                             ],
                           ),
@@ -562,6 +894,7 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                     subtitle:
                         '${friendsService.friends.length} amigos • ${friendsService.onlineFriendsCount} online',
                     color: AppColors.primary,
+                    isDark: isDark,
                     onTap: () {
                       Navigator.of(context).pop();
                       Navigator.of(context).push(
@@ -571,10 +904,25 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                     },
                   ),
                   _buildMenuItem(
+                    icon: Icons.photo_library_rounded,
+                    title: 'Meu Diário de Descobertas',
+                    subtitle: 'Fotos marcadas e memórias de locais',
+                    color: Colors.pinkAccent,
+                    isDark: isDark,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => const DiscoveryGalleryScreen()),
+                      );
+                    },
+                  ),
+                  _buildMenuItem(
                     icon: Icons.account_balance_rounded,
                     title: 'Pontos Históricos',
                     subtitle: 'Desbloqueie marcos culturais reais',
                     color: AppColors.secondary,
+                    isDark: isDark,
                     onTap: () {
                       Navigator.of(context).pop();
                       Navigator.of(context).push(
@@ -588,6 +936,7 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                     title: 'Conquistas & Estatísticas',
                     subtitle: 'Histórico de caminhada e medalhas',
                     color: AppColors.accentGreen,
+                    isDark: isDark,
                     onTap: () {
                       Navigator.of(context).pop();
                       Navigator.of(context).push(
@@ -637,6 +986,7 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
     required String subtitle,
     required Color color,
     required VoidCallback onTap,
+    bool isDark = true,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10.0),
@@ -646,9 +996,12 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.surfaceCard,
+            color: isDark ? AppColors.surfaceCard : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.surfaceCardLight),
+            border: Border.all(
+                color: isDark
+                    ? AppColors.surfaceCardLight
+                    : const Color(0xFFE2E8F0)),
           ),
           child: Row(
             children: [
@@ -667,21 +1020,29 @@ class _ExplorerMenuDrawerState extends State<ExplorerMenuDrawer> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                          color: Colors.white,
+                      style: TextStyle(
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                           fontSize: 14,
                           fontWeight: FontWeight.bold),
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                          color: AppColors.textSecondary, fontSize: 11),
+                      style: TextStyle(
+                          color: isDark
+                              ? AppColors.textSecondary
+                              : const Color(0xFF64748B),
+                          fontSize: 11),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded,
-                  color: AppColors.textMuted, size: 14),
+              Icon(Icons.arrow_forward_ios_rounded,
+                  color: isDark
+                      ? AppColors.textMuted
+                      : const Color(0xFF94A3B8),
+                  size: 14),
             ],
           ),
         ),

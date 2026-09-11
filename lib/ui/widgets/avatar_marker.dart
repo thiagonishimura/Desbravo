@@ -1,18 +1,57 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
 
 class AvatarMarker extends StatefulWidget {
   final double heading;
   final double speed;
   final bool isMoving;
+  final int colorIndex;
+  final String emoji;
 
   const AvatarMarker({
     super.key,
     required this.heading,
     this.speed = 0.0,
     this.isMoving = false,
+    this.colorIndex = 0,
+    this.emoji = '🤠',
   });
+
+  static Color getPrimaryColor(int index) {
+    switch (index % 6) {
+      case 0:
+        return const Color(0xFF0284C7); // Ciano Elétrico
+      case 1:
+        return const Color(0xFF10B981); // Esmeralda Floresta
+      case 2:
+        return const Color(0xFFF59E0B); // Âmbar Dourado
+      case 3:
+        return const Color(0xFF8B5CF6); // Violeta Real
+      case 4:
+        return const Color(0xFFEF4444); // Vermelho Rubi
+      case 5:
+      default:
+        return const Color(0xFF475569); // Grafite Tático
+    }
+  }
+
+  static Color getAccentColor(int index) {
+    switch (index % 6) {
+      case 0:
+        return const Color(0xFF38BDF8);
+      case 1:
+        return const Color(0xFF34D399);
+      case 2:
+        return const Color(0xFFFBBF24);
+      case 3:
+        return const Color(0xFFA78BFA);
+      case 4:
+        return const Color(0xFFF87171);
+      case 5:
+      default:
+        return const Color(0xFF94A3B8);
+    }
+  }
 
   @override
   State<AvatarMarker> createState() => _AvatarMarkerState();
@@ -44,6 +83,9 @@ class _AvatarMarkerState extends State<AvatarMarker>
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = AvatarMarker.getPrimaryColor(widget.colorIndex);
+    final accentColor = AvatarMarker.getAccentColor(widget.colorIndex);
+
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, child) {
@@ -52,8 +94,9 @@ class _AvatarMarkerState extends State<AvatarMarker>
           height: 130,
           child: Stack(
             alignment: Alignment.center,
+            clipBehavior: Clip.none,
             children: [
-              // 1. Radar de sonar no chão (pulso circular)
+              // 1. Radar de sonar no chão (pulso circular adaptado à cor do avatar)
               Transform.scale(
                 scale: _pulseAnimation.value,
                 child: Container(
@@ -61,9 +104,9 @@ class _AvatarMarkerState extends State<AvatarMarker>
                   height: 68,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.primary.withOpacity(0.14),
+                    color: primaryColor.withOpacity(0.16),
                     border: Border.all(
-                      color: AppColors.primary.withOpacity(0.4),
+                      color: accentColor.withOpacity(0.45),
                       width: 1.5,
                     ),
                   ),
@@ -76,7 +119,10 @@ class _AvatarMarkerState extends State<AvatarMarker>
                 angle: (widget.heading) * (math.pi / 180.0),
                 child: CustomPaint(
                   size: const Size(130, 130),
-                  painter: _ExplorerCharacterPainter(),
+                  painter: _ExplorerCharacterPainter(
+                    primaryColor: primaryColor,
+                    accentColor: accentColor,
+                  ),
                 ),
               ),
             ],
@@ -88,6 +134,13 @@ class _AvatarMarkerState extends State<AvatarMarker>
 }
 
 class _ExplorerCharacterPainter extends CustomPainter {
+  final Color primaryColor;
+  final Color accentColor;
+
+  _ExplorerCharacterPainter({
+    required this.primaryColor,
+    required this.accentColor,
+  });
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
@@ -162,7 +215,7 @@ class _ExplorerCharacterPainter extends CustomPainter {
     // ==========================================
     // 3. CORPO / JAQUETA DE AVENTUREIRO
     // ==========================================
-    final bodyPaint = Paint()..color = const Color(0xFF0284C7); // Azul do explorador
+    final bodyPaint = Paint()..color = primaryColor; // Cor do explorador personalizada
     canvas.drawCircle(Offset(center.dx, center.dy + 3), 14, bodyPaint);
 
     // ==========================================
@@ -170,7 +223,7 @@ class _ExplorerCharacterPainter extends CustomPainter {
     // ==========================================
     // Braço direito estendido para frente
     final armPaint = Paint()
-      ..color = const Color(0xFF38BDF8)
+      ..color = accentColor
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4.5;
@@ -271,8 +324,8 @@ class _ExplorerCharacterPainter extends CustomPainter {
       ..strokeWidth = 1.0;
     canvas.drawCircle(Offset(center.dx, center.dy - 2), 11.5, hatBrimEdge);
 
-    // Faixa marrom de couro do chapéu
-    final hatBandPaint = Paint()..color = const Color(0xFF582F0E);
+    // Faixa colorida com a cor do explorador no chapéu
+    final hatBandPaint = Paint()..color = primaryColor;
     canvas.drawCircle(Offset(center.dx, center.dy - 2), 7.5, hatBandPaint);
 
     // Copa do chapéu (centro)
@@ -285,5 +338,8 @@ class _ExplorerCharacterPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ExplorerCharacterPainter oldDelegate) {
+    return oldDelegate.primaryColor != primaryColor ||
+        oldDelegate.accentColor != accentColor;
+  }
 }

@@ -10,6 +10,7 @@ class HudTopBar extends StatelessWidget {
   final VoidCallback onOpenPois;
   final VoidCallback onOpenFriends;
   final VoidCallback onOpenMessages;
+  final VoidCallback? onOpenPhotos;
   final int onlineFriendsCount;
   final int unreadMessagesCount;
 
@@ -21,12 +22,14 @@ class HudTopBar extends StatelessWidget {
     required this.onOpenPois,
     required this.onOpenFriends,
     required this.onOpenMessages,
+    this.onOpenPhotos,
     this.onlineFriendsCount = 0,
     this.unreadMessagesCount = 0,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final areaFormatted = stats.totalAreaM2 >= 1000000
         ? '${(stats.totalAreaM2 / 1000000).toStringAsFixed(2)} km²'
         : '${stats.totalAreaM2.toStringAsFixed(0)} m²';
@@ -41,15 +44,21 @@ class HudTopBar extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.darkBackground.withOpacity(0.92),
+                color: isDark
+                    ? AppColors.darkBackground.withOpacity(0.92)
+                    : Colors.white.withOpacity(0.95),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: AppColors.primary.withOpacity(0.35),
+                  color: isDark
+                      ? AppColors.primary.withOpacity(0.35)
+                      : const Color(0xFFCBD5E1),
                   width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
+                    color: isDark
+                        ? Colors.black.withOpacity(0.5)
+                        : Colors.black.withOpacity(0.08),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -69,8 +78,9 @@ class HudTopBar extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color:
-                                  AppColors.surfaceCardLight.withOpacity(0.5),
+                              color: isDark
+                                  ? AppColors.surfaceCardLight.withOpacity(0.5)
+                                  : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Icon(Icons.menu_rounded,
@@ -109,8 +119,10 @@ class HudTopBar extends StatelessWidget {
                           children: [
                             Text(
                               stats.rankTitle,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppColors.textPrimary
+                                    : const Color(0xFF0F172A),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -119,8 +131,10 @@ class HudTopBar extends StatelessWidget {
                             ),
                             Text(
                               '${stats.totalXp} XP • Próx: ${stats.xpToNextLevel} XP',
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppColors.textSecondary
+                                    : const Color(0xFF64748B),
                                 fontSize: 11,
                               ),
                               maxLines: 1,
@@ -140,8 +154,9 @@ class HudTopBar extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color:
-                                  AppColors.surfaceCardLight.withOpacity(0.5),
+                              color: isDark
+                                  ? AppColors.surfaceCardLight.withOpacity(0.5)
+                                  : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Stack(
@@ -183,6 +198,33 @@ class HudTopBar extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (onOpenPhotos != null) ...[
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Diário de Descobertas',
+                          child: InkWell(
+                            onTap: onOpenPhotos,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.surfaceCardLight.withOpacity(0.5)
+                                    : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppColors.primary.withOpacity(0.5),
+                                  width: 1,
+                                ),
+                              ),
+                              child: const Text(
+                                '📸',
+                                style: TextStyle(fontSize: 16),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
 
@@ -193,7 +235,9 @@ class HudTopBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: stats.levelProgress,
-                      backgroundColor: AppColors.surfaceCardLight,
+                      backgroundColor: isDark
+                          ? AppColors.surfaceCardLight
+                          : const Color(0xFFE2E8F0),
                       valueColor: const AlwaysStoppedAnimation<Color>(
                           AppColors.secondary),
                       minHeight: 4,
@@ -217,8 +261,10 @@ class HudTopBar extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 areaFormatted,
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? AppColors.textSecondary
+                                      : const Color(0xFF475569),
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -232,8 +278,10 @@ class HudTopBar extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 '${(stats.totalDistanceMeters / 1000).toStringAsFixed(2)} km',
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? AppColors.textSecondary
+                                      : const Color(0xFF475569),
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -254,6 +302,7 @@ class HudTopBar extends StatelessWidget {
                             tooltip: 'Pontos Históricos',
                             badgeCount: stats.totalPoisUnlocked,
                             badgeColor: AppColors.accentGreen,
+                            isDark: isDark,
                             onTap: onOpenPois,
                           ),
                           const SizedBox(width: 6),
@@ -263,6 +312,7 @@ class HudTopBar extends StatelessWidget {
                             tooltip: 'Amigos no Mapa',
                             badgeCount: onlineFriendsCount,
                             badgeColor: AppColors.accentGreen,
+                            isDark: isDark,
                             onTap: onOpenFriends,
                           ),
                           const SizedBox(width: 6),
@@ -270,6 +320,7 @@ class HudTopBar extends StatelessWidget {
                             icon: Icons.emoji_events_rounded,
                             color: AppColors.secondary,
                             tooltip: 'Conquistas & Estatísticas',
+                            isDark: isDark,
                             onTap: onOpenStats,
                           ),
                         ],
@@ -292,6 +343,7 @@ class HudTopBar extends StatelessWidget {
     required VoidCallback onTap,
     int badgeCount = 0,
     Color badgeColor = AppColors.accentGreen,
+    bool isDark = true,
   }) {
     return Tooltip(
       message: tooltip,
@@ -301,7 +353,9 @@ class HudTopBar extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-            color: AppColors.surfaceCardLight.withOpacity(0.4),
+            color: isDark
+                ? AppColors.surfaceCardLight.withOpacity(0.4)
+                : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Stack(
@@ -351,6 +405,7 @@ class MapControlsOverlay extends StatelessWidget {
   final bool isAutoWalking;
   final VoidCallback onToggleAutoWalk;
   final Function(double angle) onSimulateDirection;
+  final VoidCallback? onTakePhoto;
 
   const MapControlsOverlay({
     super.key,
@@ -362,10 +417,13 @@ class MapControlsOverlay extends StatelessWidget {
     required this.isAutoWalking,
     required this.onToggleAutoWalk,
     required this.onSimulateDirection,
+    this.onTakePhoto,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Positioned(
       bottom: 24,
       right: 16,
@@ -377,12 +435,20 @@ class MapControlsOverlay extends StatelessWidget {
           // Seletor de Modo: Névoa vs Calor vs Limpo
           Container(
             decoration: BoxDecoration(
-              color: AppColors.darkBackground.withOpacity(0.92),
+              color: isDark
+                  ? AppColors.darkBackground.withOpacity(0.92)
+                  : Colors.white.withOpacity(0.95),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+              border: Border.all(
+                color: isDark
+                    ? AppColors.primary.withOpacity(0.3)
+                    : const Color(0xFFCBD5E1),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.4),
+                  color: isDark
+                      ? Colors.black.withOpacity(0.4)
+                      : Colors.black.withOpacity(0.08),
                   blurRadius: 10,
                 ),
               ],
@@ -393,16 +459,19 @@ class MapControlsOverlay extends StatelessWidget {
                 _buildModeButton(
                   title: 'Névoa 🌫️',
                   isSelected: currentMode == MapRenderMode.fogOfWar,
+                  isDark: isDark,
                   onTap: () => onModeChanged(MapRenderMode.fogOfWar),
                 ),
                 _buildModeButton(
                   title: 'Calor 🔥',
                   isSelected: currentMode == MapRenderMode.heatmap,
+                  isDark: isDark,
                   onTap: () => onModeChanged(MapRenderMode.heatmap),
                 ),
                 _buildModeButton(
                   title: 'Limpo 🗺️',
                   isSelected: currentMode == MapRenderMode.clean,
+                  isDark: isDark,
                   onTap: () => onModeChanged(MapRenderMode.clean),
                 ),
               ],
@@ -421,10 +490,23 @@ class MapControlsOverlay extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.darkBackground.withOpacity(0.92),
+                    color: isDark
+                        ? AppColors.darkBackground.withOpacity(0.92)
+                        : Colors.white.withOpacity(0.95),
                     borderRadius: BorderRadius.circular(20),
-                    border:
-                        Border.all(color: AppColors.secondary.withOpacity(0.5)),
+                    border: Border.all(
+                      color: isDark
+                          ? AppColors.secondary.withOpacity(0.5)
+                          : AppColors.secondary.withOpacity(0.8),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: isDark
+                            ? Colors.black.withOpacity(0.3)
+                            : Colors.black.withOpacity(0.08),
+                        blurRadius: 8,
+                      ),
+                    ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -440,23 +522,27 @@ class MapControlsOverlay extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          _buildJoyButton(
-                              Icons.arrow_upward, () => onSimulateDirection(0)),
+                          _buildJoyButton(Icons.arrow_upward,
+                              () => onSimulateDirection(0),
+                              isDark: isDark),
                         ],
                       ),
                       Row(
                         children: [
-                          _buildJoyButton(
-                              Icons.arrow_back, () => onSimulateDirection(270)),
+                          _buildJoyButton(Icons.arrow_back,
+                              () => onSimulateDirection(270),
+                              isDark: isDark),
                           const SizedBox(width: 24),
                           _buildJoyButton(Icons.arrow_forward,
-                              () => onSimulateDirection(90)),
+                              () => onSimulateDirection(90),
+                              isDark: isDark),
                         ],
                       ),
                       Row(
                         children: [
                           _buildJoyButton(Icons.arrow_downward,
-                              () => onSimulateDirection(180)),
+                              () => onSimulateDirection(180),
+                              isDark: isDark),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -487,20 +573,36 @@ class MapControlsOverlay extends StatelessWidget {
               else
                 const SizedBox.shrink(),
 
-              // Botões da Direita (Centralizar GPS e Ativar Simulação)
+              // Botões da Direita (Câmera de Descoberta, Centralizar GPS e Simulação)
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (onTakePhoto != null) ...[
+                    FloatingActionButton(
+                      heroTag: 'fab_camera',
+                      onPressed: onTakePhoto,
+                      backgroundColor: AppColors.secondary,
+                      tooltip: 'Registrar Foto do Local 📸',
+                      child: const Icon(
+                        Icons.camera_alt_rounded,
+                        color: Color(0xFF0F172A),
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   FloatingActionButton.small(
                     heroTag: 'fab_sim',
                     onPressed: onToggleSimulation,
                     backgroundColor: isSimulating
                         ? AppColors.secondary
-                        : AppColors.surfaceCard,
+                        : (isDark ? AppColors.surfaceCard : Colors.white),
                     tooltip: 'Simulador de Teste',
                     child: Icon(
                       Icons.directions_run_rounded,
-                      color: isSimulating ? Colors.black : Colors.white,
+                      color: isSimulating
+                          ? Colors.black
+                          : (isDark ? Colors.white : const Color(0xFF0F172A)),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -527,6 +629,7 @@ class MapControlsOverlay extends StatelessWidget {
     required String title,
     required bool isSelected,
     required VoidCallback onTap,
+    bool isDark = true,
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -539,8 +642,9 @@ class MapControlsOverlay extends StatelessWidget {
         child: Text(
           title,
           style: TextStyle(
-            color:
-                isSelected ? const Color(0xFF0F172A) : AppColors.textSecondary,
+            color: isSelected
+                ? const Color(0xFF0F172A)
+                : (isDark ? AppColors.textSecondary : const Color(0xFF64748B)),
             fontWeight: FontWeight.bold,
             fontSize: 12,
           ),
@@ -549,17 +653,22 @@ class MapControlsOverlay extends StatelessWidget {
     );
   }
 
-  Widget _buildJoyButton(IconData icon, VoidCallback onPressed) {
+  Widget _buildJoyButton(IconData icon, VoidCallback onPressed,
+      {bool isDark = true}) {
     return InkWell(
       onTap: onPressed,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: AppColors.surfaceCardLight,
+          color: isDark ? AppColors.surfaceCardLight : const Color(0xFFE2E8F0),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(icon, color: Colors.white, size: 16),
+        child: Icon(
+          icon,
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
+          size: 16,
+        ),
       ),
     );
   }

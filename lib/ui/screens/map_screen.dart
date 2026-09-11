@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../models/discovery_photo.dart';
 import '../../models/friend_model.dart';
 import '../../models/tourist_spot.dart';
 import '../../services/auth_service.dart';
@@ -13,6 +14,8 @@ import '../../services/exploration_service.dart';
 import '../../services/friends_service.dart';
 import '../../services/gamification_service.dart';
 import '../../services/location_service.dart';
+import '../../services/photo_service.dart';
+import '../../services/theme_service.dart';
 import '../widgets/avatar_marker.dart';
 import '../widgets/explorer_menu_drawer.dart';
 import '../widgets/fog_of_war_painter.dart';
@@ -20,10 +23,14 @@ import '../widgets/friend_info_dialog.dart';
 import '../widgets/friend_marker.dart';
 import '../widgets/heatmap_painter.dart';
 import '../widgets/hud_overlay.dart';
+import '../widgets/photo_map_marker.dart';
 import '../widgets/poi_unlock_dialog.dart';
 import 'chat_screen.dart';
+import 'conversations_screen.dart';
+import 'discovery_gallery_screen.dart';
 import 'friends_screen.dart';
 import 'stats_screen.dart';
+import 'take_photo_screen.dart';
 import 'tourist_spots_screen.dart';
 
 class MapScreen extends StatefulWidget {
@@ -68,8 +75,11 @@ class _MapScreenState extends State<MapScreen> {
       locationService.enableSimulation(locationService.currentLocation);
     }
 
-    // Inicializa a camada de exploração
-    await explorationService.init(locationService.currentLocation);
+    // Inicializa a camada de exploração com o usuário autenticado
+    await explorationService.init(
+      locationService.currentLocation,
+      userId: authService.currentUser?.id,
+    );
 
     // Ouve eventos em tempo real (acenos, mensagens de amigos)
     _incomingEventsSub?.cancel();
@@ -172,6 +182,10 @@ class _MapScreenState extends State<MapScreen> {
     final exploration = Provider.of<ExplorationService>(context);
     final gamification = Provider.of<GamificationService>(context);
     final friendsService = Provider.of<FriendsService>(context);
+    final themeService = Provider.of<ThemeService>(context);
+    final authService = Provider.of<AuthService>(context);
+    final photoService = Provider.of<PhotoService>(context);
+    final isDark = themeService.isDarkMode;
 
     // Listener para abrir diálogo de desbloqueio de ponto turístico automaticamente
     if (gamification.recentlyUnlockedPoi != null) {
@@ -225,7 +239,8 @@ class _MapScreenState extends State<MapScreen> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: ExplorerMenuDrawer(stats: gamification.stats),
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor:
+          isDark ? AppColors.darkBackground : const Color(0xFFF1F5F9),
       body: Stack(
         children: [
           // MAPA INTERATIVO (OpenStreetMap 100% gratuito e sem marca d'água)
@@ -247,14 +262,16 @@ class _MapScreenState extends State<MapScreen> {
               TileLayer(
                 urlTemplate: AppConstants.tileServerOsm,
                 userAgentPackageName: 'com.mapadescoberta.app',
-                backgroundColor: exploration.renderMode == MapRenderMode.clean
+                backgroundColor: !isDark ||
+                        exploration.renderMode == MapRenderMode.clean
                     ? const Color(0xFFF1F5F9)
                     : AppColors.darkBackground,
                 tileBuilder: (context, tileWidget, tile) {
-                  // No modo Limpo, exibe o mapa claro nativo com nomes de ruas e bairros nítidos
-                  if (exploration.renderMode == MapRenderMode.clean) {
+                  // No tema claro ou no modo limpo, exibe o mapa original vibrante e nítido
+                  if (!isDark || exploration.renderMode == MapRenderMode.clean) {
                     return tileWidget;
                   }
+                  // No tema escuro, aplica matriz invertida de visual noturno
                   return ColorFiltered(
                     colorFilter: const ColorFilter.matrix(<double>[
                       -0.78,
@@ -290,6 +307,7 @@ class _MapScreenState extends State<MapScreen> {
                   currentPosition: location.currentLocation,
                   currentHeading: location.currentHeading,
                   discoveryRadiusMeters: exploration.discoveryRadiusMeters,
+                  isDarkMode: isDark,
                 ),
 
               // 3. Camada de Mapa de Calor (Heatmap)
@@ -298,7 +316,7 @@ class _MapScreenState extends State<MapScreen> {
                   cells: exploration.heatmapCells,
                 ),
 
-              // 4. Marcadores de Pontos Turísticos Reais (ocultos no modo Limpo para deixar foco apenas no usuário e amigos)
+              // 4. Marcadores de Pontos Turísticos Reais
               if (exploration.renderMode != MapRenderMode.clean)
                 MarkerLayer(
                   markers: _buildPoiMarkers(context, gamification.touristSpots),
@@ -313,7 +331,7 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
 
-              // 6. Marcador do Avatar do Usuário (Centralizado)
+              // 6. Marcador do Avatar do Usuário (Centralizado) com personalização de cor e estilo
               MarkerLayer(
                 markers: [
                   Marker(
@@ -324,9 +342,17 @@ class _MapScreenState extends State<MapScreen> {
                       heading: location.currentHeading,
                       speed: location.currentSpeed,
                       isMoving: location.currentSpeed > 0.2,
+                      colorIndex:
+                          authService.currentUser?.avatarColorIndex ?? 0,
+                      emoji: authService.currentUser?.avatarEmoji ?? '🤠',
                     ),
                   ),
                 ],
+              ),
+
+              // 7. Marcadores de Fotos e Descobertas no Mapa
+              MarkerLayer(
+                markers: _buildPhotoMarkers(context, photoService.myPhotos),
               ),
             ],
           ),
@@ -336,6 +362,17 @@ class _MapScreenState extends State<MapScreen> {
             stats: gamification.stats,
             onlineFriendsCount: friendsService.onlineFriendsCount,
             unreadMessagesCount: friendsService.unreadMessagesCount,
+            onOpenPhotos: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => DiscoveryGalleryScreen(
+                    onNavigateToLocation: (lat, lng) {
+                      _mapController.move(LatLng(lat, lng), 17.5);
+                    },
+                  ),
+                ),
+              );
+            },
             onOpenMenu: () => _scaffoldKey.currentState?.openDrawer(),
             onOpenStats: () {
               Navigator.of(context).push(
@@ -357,11 +394,18 @@ class _MapScreenState extends State<MapScreen> {
             },
           ),
 
-          // CONTROLES INFERIORES (Alternar Névoa/Calor, Centralizar, Joystick de Simulação)
+          // CONTROLES INFERIORES (Alternar Névoa/Calor, Centralizar, Câmera e Joystick de Simulação)
           MapControlsOverlay(
             currentMode: exploration.renderMode,
             onModeChanged: (mode) => exploration.setRenderMode(mode),
             onRecenter: _recenterOnUser,
+            onTakePhoto: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const TakePhotoScreen(),
+                ),
+              );
+            },
             isSimulating: location.isSimulating,
             isAutoWalking: location.isAutoWalking,
             onToggleAutoWalk: () => location.toggleAutoWalk(),
@@ -469,11 +513,150 @@ class _MapScreenState extends State<MapScreen> {
     }).toList();
   }
 
+  List<Marker> _buildPhotoMarkers(
+      BuildContext context, List<DiscoveryPhoto> photos) {
+    return photos.map((photo) {
+      return Marker(
+        point: LatLng(photo.latitude, photo.longitude),
+        width: 48,
+        height: 52,
+        builder: (ctx) => PhotoMapMarker(
+          photo: photo,
+          onTap: () => _showPhotoDetailsBottomSheet(context, photo),
+        ),
+      );
+    }).toList();
+  }
+
+  void _showPhotoDetailsBottomSheet(
+      BuildContext context, DiscoveryPhoto photo) {
+    final imageProvider = photo.getImageProvider();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade400,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    if (imageProvider != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: Image(image: imageProvider, fit: BoxFit.cover),
+                        ),
+                      ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            photo.locationName.isNotEmpty
+                                ? photo.locationName
+                                : 'Ponto Marcado',
+                            style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '📍 ${photo.latitude.toStringAsFixed(5)}, ${photo.longitude.toStringAsFixed(5)}',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (photo.comment.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.surfaceCard
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      photo.comment,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontStyle: FontStyle.italic,
+                        color: isDark
+                            ? AppColors.textSecondary
+                            : Colors.grey.shade800,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const DiscoveryGalleryScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.photo_library_rounded, size: 18),
+                    label: const Text('Abrir Diário Completo'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: const Color(0xFF0F172A),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// Painel rápido de mensagens e conversas com amigos exploradores
   void _showQuickMessagesSheet(
       BuildContext context, FriendsService friendsService) {
-    friendsService.markMessagesAsRead();
-
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.darkBackground,
@@ -521,10 +704,10 @@ class _MapScreenState extends State<MapScreen> {
                         Navigator.of(ctx).pop();
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                              builder: (_) => const FriendsScreen()),
+                              builder: (_) => const ConversationsScreen()),
                         );
                       },
-                      child: const Text('Ver Todos',
+                      child: const Text('Ver Todas',
                           style: TextStyle(
                               color: AppColors.primary, fontSize: 13)),
                     ),
@@ -592,16 +775,23 @@ class _MapScreenState extends State<MapScreen> {
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (c, index) {
                         final friend = friends[index];
+                        final unreadCount = friendsService.getUnreadCount(friend.id);
+                        final hasUnread = unreadCount > 0;
+
                         return ListTile(
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 4),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                             side: BorderSide(
-                                color: AppColors.surfaceCardLight
-                                    .withOpacity(0.5)),
+                                color: hasUnread
+                                    ? AppColors.primary.withOpacity(0.4)
+                                    : AppColors.surfaceCardLight
+                                        .withOpacity(0.5)),
                           ),
-                          tileColor: AppColors.surfaceCard,
+                          tileColor: hasUnread
+                              ? AppColors.primary.withOpacity(0.08)
+                              : AppColors.surfaceCard,
                           leading: Stack(
                             children: [
                               CircleAvatar(
@@ -630,22 +820,55 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                           title: Text(
                             friend.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.bold),
+                                fontWeight: hasUnread
+                                    ? FontWeight.bold
+                                    : FontWeight.w600),
                           ),
                           subtitle: Text(
                             friend.statusMessage.isNotEmpty
                                 ? '"${friend.statusMessage}"'
                                 : 'Toque para conversar...',
-                            style: const TextStyle(
-                                color: AppColors.textSecondary, fontSize: 12),
+                            style: TextStyle(
+                                color: hasUnread
+                                    ? Colors.white70
+                                    : AppColors.textSecondary,
+                                fontSize: 12),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: const Icon(Icons.chat_bubble_rounded,
-                              color: AppColors.primary, size: 18),
+                          trailing: hasUnread
+                              ? Container(
+                                  constraints: const BoxConstraints(
+                                      minWidth: 20, minHeight: 20),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.redAccent,
+                                    borderRadius: BorderRadius.circular(12),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.redAccent.withOpacity(0.4),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Text(
+                                    unreadCount > 99 ? '99+' : '$unreadCount',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                )
+                              : const Icon(Icons.chat_bubble_rounded,
+                                  color: AppColors.primary, size: 18),
                           onTap: () {
+                            friendsService.markChatAsRead(friend.id);
                             Navigator.of(ctx).pop();
                             Navigator.of(context).push(
                               MaterialPageRoute(

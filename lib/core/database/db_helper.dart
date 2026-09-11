@@ -7,6 +7,7 @@ import '../../models/tracked_point.dart';
 import '../../models/tourist_spot.dart';
 import '../../models/achievement.dart';
 import '../../models/user_stats.dart';
+import '../../models/discovery_photo.dart';
 
 class DbHelper {
   static final DbHelper instance = DbHelper._init();
@@ -33,8 +34,23 @@ class DbHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 4,
       onCreate: _createDB,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          try {
+            await db.execute('ALTER TABLE tracked_points ADD COLUMN userId TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE user_stats ADD COLUMN userId TEXT');
+          } catch (_) {}
+        }
+        if (oldVersion < 4) {
+          try {
+            await _createPhotosTable(db);
+          } catch (_) {}
+        }
+      },
     );
   }
 
@@ -43,6 +59,7 @@ class DbHelper {
     await db.execute('''
       CREATE TABLE tracked_points (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT,
         latitude REAL NOT NULL,
         longitude REAL NOT NULL,
         timestamp INTEGER NOT NULL,
@@ -55,6 +72,9 @@ class DbHelper {
     // Índice para busca espacial rápida
     await db.execute('''
       CREATE INDEX idx_lat_lng ON tracked_points (latitude, longitude)
+    ''');
+    await db.execute('''
+      CREATE INDEX idx_user_lat_lng ON tracked_points (userId, latitude, longitude)
     ''');
 
     // Tabela de pontos turísticos e históricos
@@ -92,7 +112,8 @@ class DbHelper {
     // Tabela de estatísticas gerais do usuário
     await db.execute('''
       CREATE TABLE user_stats (
-        id INTEGER PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT,
         totalDistanceMeters REAL NOT NULL,
         totalAreaM2 REAL NOT NULL,
         totalPointsTracked INTEGER NOT NULL,
@@ -104,12 +125,16 @@ class DbHelper {
     // Insere linha padrão de stats
     await db.insert('user_stats', {
       'id': 1,
+      'userId': null,
       'totalDistanceMeters': 0.0,
       'totalAreaM2': 0.0,
       'totalPointsTracked': 0,
       'totalPoisUnlocked': 0,
       'totalXp': 0,
     });
+
+    // Cria tabela de fotos e descobertas do usuário
+    await _createPhotosTable(db);
 
     // Popula conquistas iniciais
     await _seedAchievements(db);
@@ -180,12 +205,22 @@ class DbHelper {
     return await db.insert('tracked_points', point.toMap());
   }
 
-  Future<List<TrackedPoint>> getAllTrackedPoints() async {
+  Future<List<TrackedPoint>> getAllTrackedPoints({String? userId}) async {
     final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'tracked_points',
-      orderBy: 'timestamp ASC',
-    );
+    List<Map<String, dynamic>> maps;
+    if (userId != null && userId.isNotEmpty) {
+      maps = await db.query(
+        'tracked_points',
+        where: 'userId = ? OR userId IS NULL',
+        whereArgs: [userId],
+        orderBy: 'timestamp ASC',
+      );
+    } else {
+      maps = await db.query(
+        'tracked_points',
+        orderBy: 'timestamp ASC',
+      );
+    }
     return maps.map((map) => TrackedPoint.fromMap(map)).toList();
   }
 
@@ -258,10 +293,28 @@ class DbHelper {
 
   // --- MÉTODOS DE ESTATÍSTICAS ---
 
-  Future<UserStats> getUserStats() async {
+  Future<UserStats> getUserStats({String? userId}) async {
     final db = await database;
-    final List<Map<String, dynamic>> maps =
-        await db.query('user_stats', where: 'id = 1', limit: 1);
+    List<Map<String, dynamic>> maps;
+    if (userId != null && userId.isNotEmpty) {
+      maps = await db.query('user_stats',
+          where: 'userId = ?', whereArgs: [userId], limit: 1);
+      if (maps.isEmpty) {
+        final initial = {
+          'userId': userId,
+          'totalDistanceMeters': 0.0,
+          'totalAreaM2': 0.0,
+          'totalPointsTracked': 0,
+          'totalPoisUnlocked': 0,
+          'totalXp': 0,
+        };
+        await db.insert('user_stats', initial);
+        return UserStats();
+      }
+    } else {
+      maps = await db.query('user_stats', where: 'id = 1', limit: 1);
+    }
+
     if (maps.isNotEmpty) {
       final map = maps.first;
       return UserStats(
@@ -275,33 +328,107 @@ class DbHelper {
     return UserStats();
   }
 
-  Future<void> updateUserStats(UserStats stats) async {
+  Future<void> updateUserStats(UserStats stats, {String? userId}) async {
     final db = await database;
-    await db.update(
-      'user_stats',
-      {
-        'totalDistanceMeters': stats.totalDistanceMeters,
-        'totalAreaM2': stats.totalAreaM2,
-        'totalPointsTracked': stats.totalPointsTracked,
-        'totalPoisUnlocked': stats.totalPoisUnlocked,
-        'totalXp': stats.totalXp,
-      },
-      where: 'id = 1',
+    final values = {
+      'totalDistanceMeters': stats.totalDistanceMeters,
+      'totalAreaM2': stats.totalAreaM2,
+      'totalPointsTracked': stats.totalPointsTracked,
+      'totalPoisUnlocked': stats.totalPoisUnlocked,
+      'totalXp': stats.totalXp,
+    };
+    if (userId != null && userId.isNotEmpty) {
+      final count = await db.update(
+        'user_stats',
+        values,
+        where: 'userId = ?',
+        whereArgs: [userId],
+      );
+      if (count == 0) {
+        await db.insert('user_stats', {...values, 'userId': userId});
+      }
+    } else {
+      await db.update(
+        'user_stats',
+        values,
+        where: 'id = 1',
+      );
+    }
+  }
+
+  Future<void> clearAllData({String? userId}) async {
+    final db = await database;
+    if (userId != null && userId.isNotEmpty) {
+      await db.delete('tracked_points', where: 'userId = ?', whereArgs: [userId]);
+      await db.delete('user_stats', where: 'userId = ?', whereArgs: [userId]);
+    } else {
+      await db.delete('tracked_points');
+      await db.update('tourist_spots', {'isUnlocked': 0, 'unlockedAt': null});
+      await db.update('achievements',
+          {'currentValue': 0.0, 'isUnlocked': 0, 'unlockedAt': null});
+      await db.update('user_stats', {
+        'totalDistanceMeters': 0.0,
+        'totalAreaM2': 0.0,
+        'totalPointsTracked': 0,
+        'totalPoisUnlocked': 0,
+        'totalXp': 0,
+      });
+    }
+  }
+
+  Future<void> _createPhotosTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS discovery_photos (
+        id TEXT PRIMARY KEY,
+        userId TEXT,
+        userName TEXT,
+        locationName TEXT NOT NULL,
+        comment TEXT,
+        localImagePath TEXT,
+        imageBase64 TEXT,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        timestamp INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_photos_user ON discovery_photos (userId)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_photos_lat_lng ON discovery_photos (latitude, longitude)
+    ''');
+  }
+
+  Future<int> insertDiscoveryPhoto(DiscoveryPhoto photo) async {
+    final db = await database;
+    return await db.insert(
+      'discovery_photos',
+      photo.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
-  Future<void> clearAllData() async {
+  Future<List<DiscoveryPhoto>> getAllDiscoveryPhotos({String? userId}) async {
     final db = await database;
-    await db.delete('tracked_points');
-    await db.update('tourist_spots', {'isUnlocked': 0, 'unlockedAt': null});
-    await db.update('achievements',
-        {'currentValue': 0.0, 'isUnlocked': 0, 'unlockedAt': null});
-    await db.update('user_stats', {
-      'totalDistanceMeters': 0.0,
-      'totalAreaM2': 0.0,
-      'totalPointsTracked': 0,
-      'totalPoisUnlocked': 0,
-      'totalXp': 0,
-    });
+    final List<Map<String, dynamic>> maps;
+    if (userId != null && userId.isNotEmpty) {
+      maps = await db.query(
+        'discovery_photos',
+        where: 'userId = ? OR userId IS NULL OR userId = ""',
+        whereArgs: [userId],
+        orderBy: 'timestamp DESC',
+      );
+    } else {
+      maps = await db.query(
+        'discovery_photos',
+        orderBy: 'timestamp DESC',
+      );
+    }
+    return maps.map((m) => DiscoveryPhoto.fromMap(m)).toList();
+  }
+
+  Future<void> deleteDiscoveryPhoto(String photoId) async {
+    final db = await database;
+    await db.delete('discovery_photos', where: 'id = ?', whereArgs: [photoId]);
   }
 }

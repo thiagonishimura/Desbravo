@@ -10,6 +10,7 @@ class FogOfWarLayer extends StatelessWidget {
   final LatLng currentPosition;
   final double currentHeading;
   final double discoveryRadiusMeters;
+  final bool isDarkMode;
 
   const FogOfWarLayer({
     super.key,
@@ -17,6 +18,7 @@ class FogOfWarLayer extends StatelessWidget {
     required this.currentPosition,
     required this.currentHeading,
     required this.discoveryRadiusMeters,
+    this.isDarkMode = true,
   });
 
   @override
@@ -34,6 +36,7 @@ class FogOfWarLayer extends StatelessWidget {
             currentPosition: currentPosition,
             currentHeading: currentHeading,
             discoveryRadiusMeters: discoveryRadiusMeters,
+            isDarkMode: isDarkMode,
           ),
         );
       },
@@ -47,6 +50,7 @@ class _FogOfWarPainter extends CustomPainter {
   final LatLng currentPosition;
   final double currentHeading;
   final double discoveryRadiusMeters;
+  final bool isDarkMode;
 
   _FogOfWarPainter({
     required this.map,
@@ -54,6 +58,7 @@ class _FogOfWarPainter extends CustomPainter {
     required this.currentPosition,
     required this.currentHeading,
     required this.discoveryRadiusMeters,
+    this.isDarkMode = true,
   });
 
   @override
@@ -63,107 +68,97 @@ class _FogOfWarPainter extends CustomPainter {
     // 1. Salva camada isolada para permitir operação BlendMode.clear
     canvas.saveLayer(bounds, Paint());
 
-    // 2. Preenche a tela inteira com a Névoa de Guerra
+    // 2. Preenche a tela inteira com a Névoa de Guerra (Noite escura ou Névoa diurna clara)
     final fogPaint = Paint()
-      ..color = AppColors.fogColor
+      ..color = isDarkMode ? AppColors.fogColor : const Color(0xEEF1F5F9)
       ..style = PaintingStyle.fill;
     canvas.drawRect(bounds, fogPaint);
 
-    // 3. Pincel de corte com desfoque gaussiano suave nas bordas
+    // 3. Pincel de corte em formato quadrado (sem blur, conforme solicitado)
     final clearPaint = Paint()
       ..blendMode = BlendMode.clear
-      ..style = PaintingStyle.fill
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0);
+      ..style = PaintingStyle.fill;
 
-    // Pincel de linha contínua para conectar os pontos do trajeto
+    // Calcula o raio e tamanho do quadrado em pixels na posição atual do avatar (raio de 50m)
+    final currentOffset = map.getOffsetFromOrigin(currentPosition);
+    final offsetEdge = map.getOffsetFromOrigin(
+      const Distance().offset(currentPosition, discoveryRadiusMeters, 180),
+    );
+    final double pixelRadius =
+        (currentOffset - offsetEdge).distance.clamp(25.0, 160.0);
+    final double boxSize = pixelRadius * 2.0;
+
     final strokeClearPaint = Paint()
       ..blendMode = BlendMode.clear
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8.0);
+      ..strokeCap = StrokeCap.square
+      ..strokeJoin = StrokeJoin.miter
+      ..strokeWidth = boxSize;
 
-    // Calcula o raio em pixels na latitude atual
-    final samplePoint = points.isNotEmpty
-        ? LatLng(points.first.latitude, points.first.longitude)
-        : currentPosition;
-    final centerOffset = map.getOffsetFromOrigin(samplePoint);
-    final offsetEdge = map.getOffsetFromOrigin(
-      const Distance().offset(samplePoint, discoveryRadiusMeters, 180),
-    );
-    final double pixelRadius =
-        (centerOffset - offsetEdge).distance.clamp(14.0, 300.0);
-    strokeClearPaint.strokeWidth = pixelRadius * 1.85;
+    const distanceCalc = Distance();
+    Offset? prevOffset;
+    LatLng? prevPt;
 
-    // Desenha trajeto contínuo em linhas para conectar os pontos sem "buracos"
-    if (points.length > 1) {
-      final path = Path();
-      bool isFirst = true;
+    // Desenha as células quadradas dos pontos visitados
+    for (int i = 0; i < points.length; i++) {
+      final pt = LatLng(points[i].latitude, points[i].longitude);
+      final offset = map.getOffsetFromOrigin(pt);
 
-      for (int i = 0; i < points.length; i++) {
-        final pt = LatLng(points[i].latitude, points[i].longitude);
-        final offset = map.getOffsetFromOrigin(pt);
+      // Conecta pontos consecutivos APENAS se estiverem próximos (caminhada contínua <= 60m)
+      // para nunca esticar linhas pelo mapa em saltos ou mudanças de posição
+      if (prevPt != null && prevOffset != null) {
+        final dist = distanceCalc.as(LengthUnit.Meter, prevPt, pt);
+        if (dist <= 60.0) {
+          final isCurrInView = offset.dx >= -boxSize &&
+              offset.dx <= size.width + boxSize &&
+              offset.dy >= -boxSize &&
+              offset.dy <= size.height + boxSize;
+          final isPrevInView = prevOffset.dx >= -boxSize &&
+              prevOffset.dx <= size.width + boxSize &&
+              prevOffset.dy >= -boxSize &&
+              prevOffset.dy <= size.height + boxSize;
 
-        // Otimização: só adiciona se estiver próximo à tela (margem de segurança)
-        if (offset.dx >= -pixelRadius * 2 &&
-            offset.dx <= size.width + pixelRadius * 2 &&
-            offset.dy >= -pixelRadius * 2 &&
-            offset.dy <= size.height + pixelRadius * 2) {
-          if (isFirst) {
-            path.moveTo(offset.dx, offset.dy);
-            isFirst = false;
-          } else {
-            path.lineTo(offset.dx, offset.dy);
+          if (isCurrInView || isPrevInView) {
+            canvas.drawLine(prevOffset, offset, strokeClearPaint);
           }
-        } else {
-          isFirst = true; // Reinicia segmento se saiu do viewport
         }
       }
-      canvas.drawPath(path, strokeClearPaint);
-    }
 
-    // Desenha círculos individuais em cada ponto visitado
-    for (final pt in points) {
-      final offset = map.getOffsetFromOrigin(LatLng(pt.latitude, pt.longitude));
-      if (offset.dx >= -pixelRadius &&
-          offset.dx <= size.width + pixelRadius &&
-          offset.dy >= -pixelRadius &&
-          offset.dy <= size.height + pixelRadius) {
-        canvas.drawCircle(offset, pixelRadius, clearPaint);
+      prevPt = pt;
+      prevOffset = offset;
+
+      // Desenha o quadrado da área revelada neste ponto
+      if (offset.dx >= -boxSize &&
+          offset.dx <= size.width + boxSize &&
+          offset.dy >= -boxSize &&
+          offset.dy <= size.height + boxSize) {
+        final rect = Rect.fromCenter(
+          center: offset,
+          width: boxSize,
+          height: boxSize,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, const Radius.circular(3)),
+          clearPaint,
+        );
       }
     }
 
-    // Garante que a posição atual do usuário SEMPRE tenha visão aberta
-    final currentOffset = map.getOffsetFromOrigin(currentPosition);
-    canvas.drawCircle(currentOffset, pixelRadius * 1.15, clearPaint);
+    // Garante que a posição atual do usuário SEMPRE tenha seu campo de visão de 50m aberto
+    final currentRect = Rect.fromCenter(
+      center: currentOffset,
+      width: boxSize,
+      height: boxSize,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(currentRect, const Radius.circular(3)),
+      clearPaint,
+    );
 
     // 4. Restaura a camada
     canvas.restore();
-
-    // 5. Adiciona um radar visual futurista / anel de exploração na posição do usuário
-    _drawExplorerVisionCone(canvas, currentOffset, pixelRadius);
-  }
-
-  void _drawExplorerVisionCone(Canvas canvas, Offset userPos, double radius) {
-    // Anel de pulso do radar
-    final radarPaint = Paint()
-      ..color = AppColors.primary.withOpacity(0.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    canvas.drawCircle(userPos, radius, radarPaint);
-
-    // Círculo interno tracejado
-    final innerPaint = Paint()
-      ..color = AppColors.primary.withOpacity(0.15)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawCircle(userPos, radius * 0.5, innerPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _FogOfWarPainter oldDelegate) {
-    return oldDelegate.points.length != points.length ||
-        oldDelegate.currentPosition != currentPosition ||
-        oldDelegate.discoveryRadiusMeters != discoveryRadiusMeters;
-  }
+  bool shouldRepaint(covariant _FogOfWarPainter oldDelegate) => true;
 }

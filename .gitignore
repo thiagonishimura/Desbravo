@@ -29,8 +29,10 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .packages
 .pub-cache/
-.pub/
 /build/
+build/
+**/build/
+android/build/
 
 # Symbolication related
 app.*.symbols
@@ -42,3 +44,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android & Gradle cache / local configurations
+.gradle/
+android/.gradle/
+**/android/.gradle/
+android/local.properties
+**/local.properties
+*.apk
+*.aab
+hs_err_*.log

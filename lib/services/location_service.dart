@@ -73,11 +73,26 @@ class LocationService extends ChangeNotifier {
       debugPrint('Erro ao obter posição inicial: $e');
     }
 
-    // Ouve fluxo contínuo com filtro de distância para economia de bateria
-    const locationSettings = LocationSettings(
-      accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 4, // Dispara a cada 4 metros de deslocamento
-    );
+    // Configura fluxo de alta precisão com suporte a Foreground Service no Android
+    LocationSettings locationSettings;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      locationSettings = AndroidSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 4, // Dispara a cada 4 metros de deslocamento
+        forceLocationManager: false,
+        intervalDuration: const Duration(seconds: 3),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: "Desbravo - Exploração em Andamento 🧭",
+          notificationText: "Rastreando sua movimentação e revelando o mapa em tempo real...",
+          enableWakeLock: true,
+        ),
+      );
+    } else {
+      locationSettings = const LocationSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 4,
+      );
+    }
 
     _positionStreamSub?.cancel();
     _positionStreamSub = Geolocator.getPositionStream(

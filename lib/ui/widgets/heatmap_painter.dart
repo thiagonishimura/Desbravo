@@ -95,19 +95,17 @@ class _HeatmapPainter extends CustomPainter {
   }
 
   Color _getColorForIntensity(int intensity) {
-    if (intensity <= 1) {
-      return AppColors.heatLow; // Ciano / Azul
-    } else if (intensity <= 3) {
-      return AppColors.heatMedium; // Verde vibrante
-    } else if (intensity <= 7) {
-      return AppColors.heatHigh; // Amarelo dourado
+    if (intensity <= 2) {
+      return AppColors.heatLow; // 1 a 2 passagens: Ciano / Azul inicial
+    } else if (intensity <= 4) {
+      return AppColors.heatMedium; // 3 a 4 passagens: Verde frequente
+    } else if (intensity <= 9) {
+      return const Color(0xEEFF7A00); // 5 a 9 passagens: Laranja quente conforme solicitado
     } else {
-      return AppColors.heatIntense; // Vermelho intenso / fogo
+      return AppColors.heatIntense; // 10 ou mais passagens: Vermelho fogo intenso conforme solicitado
     }
   }
 
   @override
-  bool shouldRepaint(covariant _HeatmapPainter oldDelegate) {
-    return oldDelegate.cells.length != cells.length;
-  }
+  bool shouldRepaint(covariant _HeatmapPainter oldDelegate) => true;
 }

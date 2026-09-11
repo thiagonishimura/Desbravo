@@ -14,9 +14,11 @@ class FriendsService extends ChangeNotifier {
   List<FriendModel> _friends = [];
   bool _isLoading = false;
   int _unreadMessagesCount = 0;
+  final Map<String, int> _unreadPerFriend = {};
 
   StreamSubscription<QuerySnapshot>? _friendsCollectionSub;
   StreamSubscription<QuerySnapshot>? _eventsCollectionSub;
+  StreamSubscription<QuerySnapshot>? _chatsCollectionSub;
   final Map<String, StreamSubscription<DocumentSnapshot>> _friendDocSubs = {};
 
   final StreamController<Map<String, dynamic>> _incomingEventsController =
@@ -30,6 +32,7 @@ class FriendsService extends ChangeNotifier {
   bool get isLoading => _isLoading;
   int get onlineFriendsCount => _friends.where((f) => f.isOnline).length;
   int get unreadMessagesCount => _unreadMessagesCount;
+  int getUnreadCount(String friendId) => _unreadPerFriend[friendId] ?? 0;
   Stream<Map<String, dynamic>> get incomingEvents =>
       _incomingEventsController.stream;
 
@@ -37,6 +40,25 @@ class FriendsService extends ChangeNotifier {
     if (_unreadMessagesCount > 0) {
       _unreadMessagesCount = 0;
       notifyListeners();
+    }
+  }
+
+  Future<void> markChatAsRead(String friendId) async {
+    final myUid = _authService.currentUser?.id;
+    if (myUid == null) return;
+
+    _unreadPerFriend.remove(friendId);
+    _unreadMessagesCount =
+        _unreadPerFriend.values.fold(0, (acc, val) => acc + val);
+    notifyListeners();
+
+    final chatId = getChatId(myUid, friendId);
+    try {
+      await FirebaseFirestore.instance.collection('chats').doc(chatId).set({
+        'unread_$myUid': 0,
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Erro ao marcar chat como lido: $e');
     }
   }
 
@@ -162,11 +184,6 @@ class FriendsService extends ChangeNotifier {
         if (change.type == DocumentChangeType.added) {
           final data = change.doc.data();
           if (data != null) {
-            final type = data['type'] as String? ?? '';
-            if (type == 'message' || type == 'wave') {
-              _unreadMessagesCount++;
-              notifyListeners();
-            }
             _incomingEventsController.add(data);
             // Deleta o evento processado para evitar repetição
             change.doc.reference.delete().catchError((_) {});
@@ -176,6 +193,32 @@ class FriendsService extends ChangeNotifier {
     }, onError: (e) {
       debugPrint('Erro ao ouvir incoming_events: $e');
     });
+
+    // 3. Escuta conversas ativas no Firestore para sincronizar badges de mensagens não lidas
+    _chatsCollectionSub?.cancel();
+    _chatsCollectionSub = FirebaseFirestore.instance
+        .collection('chats')
+        .where('participants', arrayContains: myUid)
+        .snapshots()
+        .listen((snapshot) {
+      int total = 0;
+      _unreadPerFriend.clear();
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final unread = (data['unread_$myUid'] as num?)?.toInt() ?? 0;
+        final participants = List<String>.from(data['participants'] ?? []);
+        final otherId =
+            participants.firstWhere((id) => id != myUid, orElse: () => '');
+        if (otherId.isNotEmpty && unread > 0) {
+          _unreadPerFriend[otherId] = unread;
+          total += unread;
+        }
+      }
+      _unreadMessagesCount = total;
+      notifyListeners();
+    }, onError: (e) {
+      debugPrint('Erro ao ouvir conversas no Firestore: $e');
+    });
   }
 
   void _cancelFirestoreSubscriptions() {
@@ -183,6 +226,9 @@ class FriendsService extends ChangeNotifier {
     _friendsCollectionSub = null;
     _eventsCollectionSub?.cancel();
     _eventsCollectionSub = null;
+    _chatsCollectionSub?.cancel();
+    _chatsCollectionSub = null;
+    _unreadPerFriend.clear();
     for (final sub in _friendDocSubs.values) {
       sub.cancel();
     }
@@ -415,6 +461,7 @@ class FriendsService extends ChangeNotifier {
             'lastMessage': '👋 Acenou para você!',
             'lastTimestamp': DateTime.now().millisecondsSinceEpoch,
             'lastSenderId': myUser.id,
+            'unread_${friend.id}': FieldValue.increment(1),
           },
           SetOptions(merge: true));
 
@@ -477,6 +524,7 @@ class FriendsService extends ChangeNotifier {
             'lastMessage': cleanText,
             'lastTimestamp': DateTime.now().millisecondsSinceEpoch,
             'lastSenderId': myUser.id,
+            'unread_$friendId': FieldValue.increment(1),
           },
           SetOptions(merge: true));
 
@@ -500,6 +548,32 @@ class FriendsService extends ChangeNotifier {
       debugPrint('Erro ao enviar mensagem: $e');
       return false;
     }
+  }
+
+  /// Stream com a lista de conversas ativas no Firestore
+  Stream<List<Map<String, dynamic>>> getConversationsStream() {
+    final myUid = _authService.currentUser?.id;
+    if (myUid == null) return Stream.value([]);
+
+    return FirebaseFirestore.instance
+        .collection('chats')
+        .where('participants', arrayContains: myUid)
+        .snapshots()
+        .map((snapshot) {
+      final list = snapshot.docs.map((doc) {
+        final data = doc.data();
+        data['chatId'] = doc.id;
+        return data;
+      }).toList();
+
+      list.sort((a, b) {
+        final tA = a['lastTimestamp'] as int? ?? 0;
+        final tB = b['lastTimestamp'] as int? ?? 0;
+        return tB.compareTo(tA);
+      });
+
+      return list;
+    });
   }
 
   /// Stream com as mensagens em tempo real do chat 1x1

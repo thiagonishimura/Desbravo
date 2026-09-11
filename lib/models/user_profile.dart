@@ -9,6 +9,8 @@ class UserProfile {
   final double longitude;
   final double heading;
   final bool isGhostMode; // Modo invisível para amigos
+  final int avatarColorIndex; // 0: Ciano, 1: Esmeralda, 2: Âmbar, 3: Roxo, 4: Vermelho, 5: Grafite
+  final String avatarEmoji; // Ícone de identificação (ex: 🤠, 🧢, 🪖, 👑)
   final DateTime lastSeen;
 
   UserProfile({
@@ -22,6 +24,8 @@ class UserProfile {
     this.longitude = 0.0,
     this.heading = 0.0,
     this.isGhostMode = false,
+    this.avatarColorIndex = 0,
+    this.avatarEmoji = '🤠',
     DateTime? lastSeen,
   }) : lastSeen = lastSeen ?? DateTime.now();
 
@@ -36,6 +40,8 @@ class UserProfile {
     double? longitude,
     double? heading,
     bool? isGhostMode,
+    int? avatarColorIndex,
+    String? avatarEmoji,
     DateTime? lastSeen,
   }) {
     return UserProfile(
@@ -49,6 +55,8 @@ class UserProfile {
       longitude: longitude ?? this.longitude,
       heading: heading ?? this.heading,
       isGhostMode: isGhostMode ?? this.isGhostMode,
+      avatarColorIndex: avatarColorIndex ?? this.avatarColorIndex,
+      avatarEmoji: avatarEmoji ?? this.avatarEmoji,
       lastSeen: lastSeen ?? this.lastSeen,
     );
   }
@@ -65,6 +73,8 @@ class UserProfile {
       'longitude': longitude,
       'heading': heading,
       'isGhostMode': isGhostMode ? 1 : 0,
+      'avatarColorIndex': avatarColorIndex,
+      'avatarEmoji': avatarEmoji,
       'lastSeen': lastSeen.millisecondsSinceEpoch,
     };
   }
@@ -81,6 +91,8 @@ class UserProfile {
       longitude: (map['longitude'] as num?)?.toDouble() ?? 0.0,
       heading: (map['heading'] as num?)?.toDouble() ?? 0.0,
       isGhostMode: map['isGhostMode'] == 1 || map['isGhostMode'] == true,
+      avatarColorIndex: (map['avatarColorIndex'] as num?)?.toInt() ?? 0,
+      avatarEmoji: map['avatarEmoji'] as String? ?? '🤠',
       lastSeen: map['lastSeen'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['lastSeen'] as int)
           : DateTime.now(),

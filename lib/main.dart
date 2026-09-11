@@ -10,6 +10,7 @@ import 'services/exploration_service.dart';
 import 'services/friends_service.dart';
 import 'services/gamification_service.dart';
 import 'services/location_service.dart';
+import 'services/photo_service.dart';
 import 'services/theme_service.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/map_screen.dart';
@@ -64,6 +65,13 @@ class MapaDescobertaApp extends StatelessWidget {
           )..init(),
           update: (ctx, auth, previous) =>
               previous ?? (FriendsService(auth)..init()),
+        ),
+        ChangeNotifierProxyProvider<AuthService, PhotoService>(
+          create: (ctx) => PhotoService(
+            Provider.of<AuthService>(ctx, listen: false),
+          )..init(),
+          update: (ctx, auth, previous) =>
+              previous ?? (PhotoService(auth)..init()),
         ),
       ],
       child: Consumer<ThemeService>(

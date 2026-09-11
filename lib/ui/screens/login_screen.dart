@@ -28,7 +28,8 @@ class _LoginScreenState extends State<LoginScreen>
   final _loginEmailController = TextEditingController();
   final _loginPasswordController = TextEditingController();
 
-  bool _obscurePassword = true;
+  bool _obscureLoginPassword = true;
+  bool _obscureRegisterPassword = true;
 
   // Máscara oficial brasileira de telefone celular: (99) 99999-9999
   final _phoneMaskFormatter = MaskTextInputFormatter(
@@ -73,9 +74,10 @@ class _LoginScreenState extends State<LoginScreen>
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Erro ao realizar cadastro. Tente novamente.'),
+          SnackBar(
+            content: Text(auth.errorMessage ?? 'Erro ao realizar cadastro. Tente novamente.'),
             backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -98,9 +100,10 @@ class _LoginScreenState extends State<LoginScreen>
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('E-mail ou senha incorretos.'),
+          SnackBar(
+            content: Text(auth.errorMessage ?? 'email ou senha errada, tente novamente!'),
             backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -301,7 +304,7 @@ class _LoginScreenState extends State<LoginScreen>
           // SENHA
           TextFormField(
             controller: _regPasswordController,
-            obscureText: _obscurePassword,
+            obscureText: _obscureRegisterPassword,
             style: const TextStyle(color: Colors.white),
             decoration: _inputDecoration(
               label: 'Senha *',
@@ -309,13 +312,15 @@ class _LoginScreenState extends State<LoginScreen>
               icon: Icons.lock_rounded,
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                  _obscureRegisterPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
                   color: AppColors.textMuted,
                   size: 20,
                 ),
                 onPressed: () {
                   setState(() {
-                    _obscurePassword = !_obscurePassword;
+                    _obscureRegisterPassword = !_obscureRegisterPassword;
                   });
                 },
               ),
@@ -374,12 +379,26 @@ class _LoginScreenState extends State<LoginScreen>
           // SENHA
           TextFormField(
             controller: _loginPasswordController,
-            obscureText: _obscurePassword,
+            obscureText: _obscureLoginPassword,
             style: const TextStyle(color: Colors.white),
             decoration: _inputDecoration(
               label: 'Senha *',
               hint: 'Sua senha',
               icon: Icons.lock_rounded,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureLoginPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
+                  color: AppColors.textMuted,
+                  size: 20,
+                ),
+                onPressed: () {
+                  setState(() {
+                    _obscureLoginPassword = !_obscureLoginPassword;
+                  });
+                },
+              ),
             ),
             validator: (v) =>
                 v == null || v.isEmpty ? 'Informe sua senha' : null,

@@ -2,7 +2,7 @@ class AppConstants {
   static const String appName = 'Desbravô';
 
   // Raio de descoberta em volta do usuário (em metros)
-  static const double defaultDiscoveryRadiusMeters = 25.0;
+  static const double defaultDiscoveryRadiusMeters = 50.0;
 
   // Raio para desbloquear ponto turístico ao se aproximar (em metros)
   static const double poiUnlockRadiusMeters = 50.0;

@@ -53,8 +53,8 @@ class GeoUtils {
     return meters / metersPerPixel;
   }
 
-  /// Agrupa pontos para o mapa de calor em células de grade discretizadas
-  /// cellSizeDegrees: ~0.00018 corresponde a aproximadamente 20 metros
+  /// Agrupa pontos para o mapa de calor em células de grade discretizadas (~20m)
+  /// e calcula passagens distintas (evitando inflar com pontos contínuos na mesma caminhada).
   static List<HeatmapCell> computeHeatmapCells(
     List<TrackedPoint> points, {
     double cellSizeDegrees = 0.00018,
@@ -62,6 +62,7 @@ class GeoUtils {
     if (points.isEmpty) return [];
 
     final Map<String, HeatmapCell> grid = {};
+    final Map<String, DateTime> lastSeenInCell = {};
 
     for (final pt in points) {
       // Arredonda latitude e longitude para o centro da célula mais próxima
@@ -70,13 +71,20 @@ class GeoUtils {
       final key = '$latKey:$lngKey';
 
       if (grid.containsKey(key)) {
-        grid[key]!.intensity += 1;
+        final lastTime = lastSeenInCell[key];
+        // Nova passagem só contabiliza se decorridos mais de 3 minutos da última passagem nesta célula
+        if (lastTime == null ||
+            pt.timestamp.difference(lastTime).abs().inMinutes >= 3) {
+          grid[key]!.intensity += 1;
+          lastSeenInCell[key] = pt.timestamp;
+        }
       } else {
         grid[key] = HeatmapCell(
           latitude: latKey * cellSizeDegrees,
           longitude: lngKey * cellSizeDegrees,
           intensity: 1,
         );
+        lastSeenInCell[key] = pt.timestamp;
       }
     }
 

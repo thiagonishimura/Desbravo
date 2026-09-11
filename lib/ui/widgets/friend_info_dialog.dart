@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../models/friend_model.dart';
 import '../../services/friends_service.dart';
 import '../screens/chat_screen.dart';
+import '../screens/discovery_gallery_screen.dart';
 
 class FriendInfoDialog extends StatelessWidget {
   final FriendModel friend;
@@ -353,6 +354,33 @@ class FriendInfoDialog extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DiscoveryGalleryScreen(friend: friend),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.photo_library_rounded,
+                      size: 18, color: Colors.black),
+                  label: const Text(
+                    'Ver Fotos e Descobertas 📸',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.black),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
               SizedBox(
                 width: double.infinity,
                 child: TextButton(
